@@ -88,6 +88,8 @@ func main() {
 		cmdDesktop(args[1:])
 	case "status":
 		cmdStatus(args[1:])
+	case "clean":
+		cmdClean(args[1:])
 	case "version", "--version", "-v":
 		fmt.Println("BrainHydra", version.Version)
 	case "help", "--help", "-h":
@@ -108,7 +110,8 @@ func usage() {
 
 Usage:
   brainhydra init [--project DIR]            create the files, hooks and MCP entry
-  brainhydra status [--project DIR] [--json] show what is installed
+  brainhydra status [--project DIR] [--json] show what is installed and every file BrainHydra manages
+  brainhydra clean [--project DIR] [--yes] [--keep-memory]  remove BrainHydra from a project (dry run unless --yes)
   brainhydra sync [--project DIR] [--quiet]  refresh the memory files now
   brainhydra remember "text" [--project DIR] record a decision in .brainhydra/wiki.md
   brainhydra note "text"                     one-line shortcut for remember
@@ -938,61 +941,4 @@ func runningDashboard(port int) string {
 		}
 	}
 	return ""
-}
-
-func cmdStatus(args []string) {
-	fs := flag.NewFlagSet("status", flag.ExitOnError)
-	project := fs.String("project", "", "project folder")
-	jsonOut := fs.Bool("json", false, "print JSON")
-	fs.Parse(args)
-	root := projectRoot(*project)
-	status, err := engine.Inspect(root)
-	if err != nil {
-		fatal("%v", err)
-	}
-	if *jsonOut {
-		printJSON(status)
-		return
-	}
-	fmt.Println("Project:   ", status.Root)
-	fmt.Printf("Memory:     AGENTS.md %s · .brainhydra/wiki.md %s · .brainhydra/index.md %s\n",
-		present(status.Agents), present(status.Wiki), present(status.Index))
-	fmt.Printf("Sessions:   %d\nNotes:      %d\n", status.Sessions, status.Notes)
-	if status.Handoff != "" {
-		fmt.Printf("Handoff:    %s · %s\n", status.HandoffAt.Format("2 Jan 2006 15:04"), status.Handoff)
-	}
-	if status.CloudOnly > 0 && !engine.SuppressCloudWarnings() {
-		fmt.Printf("Cloud only: %d chat(s) with no local transcript\n", status.CloudOnly)
-	}
-	if status.ConflictCount > 0 {
-		fmt.Printf("Preserved:  %d block(s) in .brainhydra/conflicts need review\n", status.ConflictCount)
-	}
-	for _, conflict := range status.Conflicts {
-		fmt.Printf("            %s\n", conflict)
-	}
-	for _, issue := range status.Issues {
-		fmt.Printf("Unreadable: %s\n", issue)
-	}
-	for i, cov := range status.Coverage {
-		label := "Coverage:  "
-		if i > 0 {
-			label = "           "
-		}
-		line := fmt.Sprintf("%s%s: %d read(s), %d for this project", label, cov.Source, cov.Seen, cov.Matched)
-		if cov.Other > 0 {
-			line += fmt.Sprintf(", %d for other folders", cov.Other)
-		}
-		fmt.Println(line)
-	}
-	if !status.LastSync.IsZero() {
-		fmt.Printf("Last sync:  %s\n", status.LastSync.Format("2 Jan 2006 15:04"))
-	}
-	fmt.Printf("Claude hooks: %s\nClaude MCP:   %s\nFreebuff MCP: %s\n", onOff(status.Claude), onOff(status.ClaudeMCP), onOff(status.Freebuff))
-}
-
-func present(ok bool) string {
-	if ok {
-		return "present"
-	}
-	return "missing"
 }

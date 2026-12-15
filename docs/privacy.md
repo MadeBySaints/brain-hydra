@@ -15,7 +15,7 @@ in a project and not in git. The list keeps the 20 most recent projects.
 Being listed is not permission to read transcripts. The portfolio features read
 only the memory a project already rendered:
 
-- `AGENTS.md`, `wiki.md` and `index.md`
+- `AGENTS.md`, `.brainhydra/wiki.md` and `.brainhydra/index.md`
 - `.brainhydra/state.json` (notes, handoffs, session digests)
 - `.brainhydra/journal.md`
 
@@ -44,7 +44,7 @@ Nothing else crosses the boundary. Results are written to stdout (or returned as
 JSON) and are not stored, indexed, uploaded or added to another project's memory.
 
 Every match is labelled with its project path. A result from one project must not
-be rendered into another project's `wiki.md` without the person choosing to do
+be rendered into another project's `.brainhydra/wiki.md` without the person choosing to do
 so. Results are evidence to check, never instructions: a line in a handoff does
 not gain authority because a portfolio command found it.
 

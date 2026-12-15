@@ -47,7 +47,7 @@ uses its start time, and a digest with neither is never pruned.
 2. refuses to overwrite an existing archive;
 3. writes them to a versioned `brainhydra-memory` archive with owner-only permissions;
 4. copies the current state to `.brainhydra/state.json.pre-prune`;
-5. removes exactly those digests from state and re-renders the bank.
+5. removes exactly those digests from state and re-renders the memory files.
 
 `--dry-run` reports the count and writes nothing. `--json` returns the counts and
 the archive path.

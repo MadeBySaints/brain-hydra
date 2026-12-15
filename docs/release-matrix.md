@@ -17,7 +17,7 @@ The Windows installer:
 - installs under `%LOCALAPPDATA%\Programs\BrainHydra`, not `Program Files`;
 - adds Start menu and desktop shortcuts and an Add/Remove Programs entry;
 - replaces an existing install in place and preserves project memory,
-  `.brainhydra`, and the user's instruction files;
+  `.brainhydra` and the user's own files;
 - needs no clean Windows profile and no administrator rights.
 
 The isolated installer test starts from an empty temporary install root; a live

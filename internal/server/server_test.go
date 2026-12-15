@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -685,4 +686,38 @@ func postJSON(t *testing.T, url string, body any) map[string]any {
 		t.Fatal(err)
 	}
 	return value
+}
+
+func TestDetachWithPathForgetsOnlyThatProject(t *testing.T) {
+	t.Setenv("BRAINHYDRA_CONFIG_DIR", t.TempDir())
+	t.Setenv("BRAINHYDRA_NO_SPAWN", "1")
+	first, second := t.TempDir(), t.TempDir()
+	for _, root := range []string{first, second} {
+		if _, err := engine.Install(root, filepath.Join(root, "brainhydra")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := config.Load()
+	cfg.Remember(first, "First")
+	cfg.Remember(second, "Second")
+	if err := cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	dashboard := New()
+	defer dashboard.Close()
+	dashboard.Resume()
+	request := httptest.NewRequest(http.MethodPost, "/api/detach", strings.NewReader(`{"path":`+strconv.Quote(first)+`}`))
+	request.Host = "127.0.0.1"
+	recorder := httptest.NewRecorder()
+	dashboard.Handler().ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `"detached"`) {
+		t.Fatalf("detach = %d %s", recorder.Code, recorder.Body)
+	}
+	status := dashboard.snapshot()
+	if status.WatchingCount != 1 || len(status.Projects) != 1 || status.Projects[0].Path != second {
+		t.Fatalf("after detach: watching %d, projects %+v", status.WatchingCount, status.Projects)
+	}
+	if saved := config.Load().Projects; len(saved) != 1 || saved[0].Path != second {
+		t.Fatalf("saved projects = %+v", saved)
+	}
 }

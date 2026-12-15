@@ -2,26 +2,44 @@
 
 ## Implementation and briefing layer
 
-BrainHydra has one job: keep three Markdown files current in the folder the user
-selects, and tell each agent where they are at session start. The Go engine in
-`cmd/brainhydra` and `internal/` is the whole implementation; the Qt sources and their
-tests were removed in this rebuild.
+BrainHydra has one job: keep a project's memory current in the folder the user
+selects, and tell each agent where it is at session start. The memory is
+`AGENTS.md` (the only agent entry file), `.brainhydra/wiki.md` and
+`.brainhydra/index.md`. The Go engine in `cmd/brainhydra` and `internal/` is the
+whole implementation.
 
 ### Memory bank
 
-`AGENTS.md` holds the user's instructions plus a managed `<!-- brainhydra:start -->`
-block with the session prompt (Freebuff and Codex read this file when a session
-starts). The committed prompt is portable: it names the three files relatively
-and points at `.brainhydra/bin/brainhydra` (`.brainhydra/bin/brainhydra.cmd` on Windows), while the
-runtime hook/MCP prompt keeps the absolute executable. `wiki.md` holds the
-newest agent handoff, `brainhydra remember` notes, the last five outcome headlines and
-a pointer to the journal; it is capped so the file every session reads stays
-short. Digests live in `.brainhydra/state.json`; `.brainhydra/journal.md` is a gitignored
-rendering that retention can cap, and `search` reads state, falling back to
-the journal only for projects that predate digests. `index.md` holds package purposes, commands, test
-locations, git context, layout, recent files and recent sessions. Only text
-between the markers is rewritten; missing files are created and a file without
-markers gets the block appended.
+`AGENTS.md` holds the user's instructions plus a small managed
+`<!-- brainhydra:start -->` block (Codex, Freebuff and other agents read this
+file when a session starts). The block carries no handoff and no digests: it
+tells the agent to read `.brainhydra/wiki.md` (decisions, latest handoff) and
+then `.brainhydra/index.md` (code map), to treat them as evidence, and how to
+record a decision or a handoff. The committed prompt is portable: it names the
+files relatively and points at `.brainhydra/bin/brainhydra`
+(`.brainhydra/bin/brainhydra.cmd` on Windows), while the runtime hook/MCP prompt
+keeps the absolute executable. `.brainhydra/wiki.md` holds the newest agent
+handoff, `brainhydra remember` notes, the last five outcome headlines and a
+pointer to the journal; it is capped so the file every session reads stays
+short. `.brainhydra/index.md` holds package purposes, commands, test locations,
+git context, layout, recent files and recent sessions. Both live in the hidden
+`.brainhydra/` folder and are meant to be committed. Digests live in
+`.brainhydra/state.json`; `.brainhydra/journal.md` is a local rendering that
+retention can cap, and `search` reads state. Only text between the markers is
+rewritten; missing files are created and a file without markers gets the block
+appended. `internal/bank` owns these three files.
+
+### Footprint
+
+`harness.Footprint(root)` returns every path BrainHydra may create or modify in a
+project, each with its kind, whether it is shared (committed) or local-only,
+whether it exists, and how to remove it without harming anything that is not
+BrainHydra's (delete the file, delete the tree, delete only the managed block,
+delete only BrainHydra's hook handlers, delete only the `brainhydra` MCP entry,
+delete the `.gitignore` block, or remove a directory only if empty). `status` and
+`clean` are built on it, and a test installs and syncs a project and fails when a
+file appears that the footprint does not list. A new writer must be added there
+in the same change. See [`status-and-clean.md`](status-and-clean.md).
 
 ### Render
 
@@ -39,7 +57,7 @@ intentional does not belong in the change.
 ### Engine
 
 `Sync` takes `.brainhydra/sync.lock`, reads changed transcripts, merges digests into
-`.brainhydra/state.json`, scans the project, renders, and rewrites the three blocks
+`.brainhydra/state.json`, scans the project, renders, and rewrites the three managed blocks
 plus the journal atomically. The watcher, Claude hooks, the MCP server and the
 dashboard all sync, so the lock is what stops one of them overwriting a note
 another just saved; a process that loses the race returns `Skipped` instead of
@@ -57,8 +75,8 @@ and the commit subject is kept with the hash. Index output is day-stable, so a
 no-op sync writes nothing. `Remember` adds a note, `Handoff` adds a standalone
 briefing, and `Forget` removes a note or tombstones a session; all three sync
 under the same lock. `Install` creates the files and shim, merges Claude hooks,
-registers both MCP servers, writes the instruction targets, guards
-`.gitignore`, and syncs. `Doctor` reports before it fixes; `--fix` repairs only
+registers both MCP servers, guards `.gitignore` with a managed block that keeps
+the local files out of git, and syncs. `Doctor` reports before it fixes; `--fix` repairs only
 BrainHydra's integrations. A managed block edited outside BrainHydra is copied to
 `.brainhydra/conflicts/` before the next sync replaces it.
 
@@ -131,7 +149,7 @@ read (12 of each, with a count of the rest), and the union of both for search
 and commit matching. Every digest passes a credential scrub before it reaches
 `wiki.md`, which is committed while the provider's transcript is not. Each
 source reports coverage — transcripts read, how many belong to this project, how
-many to other folders — which `brainhydra status` prints, so a source that is being
+many to other folders — which `brainhydra sync --json` reports, so a source that is being
 skipped is visible instead of looking empty.
 
 ### Agents
@@ -142,8 +160,8 @@ executable. SessionStart returns `additionalContext`; every event starts a
 detached sync. Claude Code also gets BrainHydra's MCP server in the project
 `.mcp.json`, so the tools named by the prompt are callable; like the hooks file,
 it is gitignored because it names this machine's executable and project path.
-Freebuff exposes no lifecycle hook, so its prompt is the AGENTS.md block it reads
-at chat start, and its tools come from `.agents/mcp.json` (`context`,
+Freebuff exposes no lifecycle hook, so its prompt is the `AGENTS.md` block it
+reads at chat start, and its tools come from `.agents/mcp.json` (`context`,
 `handoff`, `remember`, `search`, `forget`, `sync`).
 The same MCP server is registered for Claude Code. `context` accepts
 `mode: "recent"` and `maxBytes`; the latest handoff comes first, then decisions,
@@ -157,7 +175,7 @@ cannot resurrect it.
 ### Dashboard
 
 `brainhydra desktop` serves the embedded dashboard on `127.0.0.1`, browses folders
-server-side, attaches projects, previews the three files, records notes and
+server-side, attaches projects, previews the memory files, records notes and
 handoffs, and runs one 30-second silent watcher per attached project. A project
 switch does not stop the other watchers, and the portfolio view shows every
 attached project's freshness, counts, latest handoff and preserved conflicts.
@@ -195,7 +213,7 @@ Aider and Gemini; `internal/brief` covers ranking, filters, the context budget
 and the handoff-first recent view; `internal/engine` covers the end-to-end sync,
 hooks, shim, handoff, forget, conflict preservation, doctor and a corrupt state
 file; `internal/project` covers package purposes, commands, tests and git-aware
-discovery; `internal/harness` covers instruction targets; `internal/server`
+discovery; `internal/harness` covers the hook and MCP merges, the `.gitignore` block and the footprint; `internal/server`
 covers attach, file serving, notes, the embedded assets, a locked sync and
 cross-origin refusal.
 

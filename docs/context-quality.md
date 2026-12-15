@@ -1,7 +1,7 @@
 # Context quality at 4k, 12k and 24k
 
 `brief.Context` spends its byte budget in a deliberate order: the session prompt,
-the latest handoff, query matches, `wiki.md`, recent sessions, then `index.md`.
+the latest handoff, query matches, `.brainhydra/wiki.md`, recent sessions, then `.brainhydra/index.md`.
 This page records whether that order actually lets an agent resume, instead of
 only counting bytes.
 
@@ -21,7 +21,7 @@ in the text. The questions are about the real project, not a synthetic fixture:
 
 1. **What shipped, and what must not be claimed?** The handoff should say what
    is released and what must not be claimed.
-2. **How do concurrent writers avoid losing notes?** `wiki.md` should mention
+2. **How do concurrent writers avoid losing notes?** `.brainhydra/wiki.md` should mention
    `.brainhydra/sync.lock`. The prompt names `AGENTS.md`, but `context` does not include
    that file's body, so the check is on the wiki decision.
 3. **Where does the dashboard live and how is it embedded?** The code map should
@@ -61,6 +61,6 @@ their contents.
 
 This is one real repository, not a benchmark suite. It measures presence, not
 whether an agent acts on the text correctly. A later provider or a much larger
-wiki could shift the 4k boundary; repeat the method when the memory bank or the
+wiki could shift the 4k boundary; repeat the method when the memory files or the
 default budget changes. The byte counts are a snapshot of this tree and will
-move as `wiki.md` and `index.md` change.
+move as `.brainhydra/wiki.md` and `.brainhydra/index.md` change.

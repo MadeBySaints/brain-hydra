@@ -10,9 +10,9 @@ brainhydra handoff --summary "Added the dashboard handoff form" --card https://b
 
 The dashboard's handoff form has the same optional field, and the MCP
 `handoff` tool accepts `card`. The newest handoff renders the link as a
-Markdown autolink in `wiki.md` and `AGENTS.md`, and `brainhydra context --recent`
-shows it with the rest of the handoff. `brainhydra status --json` reports it as
-`handoffCard`.
+Markdown autolink in `.brainhydra/wiki.md`, and `brainhydra context --recent`
+shows it with the rest of the handoff. The `AGENTS.md` block carries no handoff
+at all: it only points agents at `.brainhydra/wiki.md`.
 
 ## What BrainHydra does
 

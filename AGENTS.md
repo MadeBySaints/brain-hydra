@@ -33,19 +33,21 @@ three lists and the pinned command cards; `-DryRun` previews without writing.
 BrainHydra is one Go binary. The CLI, the Claude Code hook, the MCP stdio server, the
 watcher and the dashboard are subcommands of the same executable.
 
-- `internal/bank`: owns `AGENTS.md`, `wiki.md` and `index.md`; creates missing
-  files and replaces only the text between `<!-- brainhydra:start -->` and
-  `<!-- brainhydra:end -->`.
+- `internal/bank`: owns `AGENTS.md`, `.brainhydra/wiki.md` and
+  `.brainhydra/index.md`; creates missing files and replaces only the text
+  between `<!-- brainhydra:start -->` and `<!-- brainhydra:end -->`. `AGENTS.md`
+  is the only agent entry file in a project; its block is small and only points
+  at the other two.
 - `internal/render`: assembles every generated document. `templates/*.tmpl`
   hold its structure and prose; `render.Bank` builds the data and returns the
   four documents. `testdata/*.golden` locks the exact bytes. The committed
-  agent block uses `PortablePrompt`; the runtime hook/MCP prompt keeps the
+  agent block uses the portable prompt; the runtime hook/MCP prompt keeps the
   absolute executable.
 - `internal/brief`: the prioritized context, ranked search and resuming view
   shared by MCP and the CLI. It is where a new output mode belongs, not in the
   individual callers.
-- `internal/engine`: sync, notes, handoffs, forget, install, hooks, doctor,
-  status, the project shim, managed-block conflict preservation, and linking a
+- `internal/engine`: sync, notes, handoffs, forget, install, clean, hooks,
+  doctor, inspection, the project shim, managed-block conflict preservation, and linking a
   session to the commit that landed its files.
 - `internal/transcripts`: one file per provider behind the `source` seam in
   `  collect.go` — Claude Code, Codex, Freebuff CLI, Freebuff Desktop, Aider and
@@ -54,13 +56,17 @@ watcher and the dashboard are subcommands of the same executable.
 - `internal/state`: the versioned `.brainhydra/state.json`, handoffs,
   forget tombstones and managed-block hashes.
 - `internal/harness`: the Claude Code hook merge, both MCP registrations
-  (`.mcp.json` for Claude Code, `.agents/mcp.json` for Freebuff), and the
-  managed instruction targets (`CLAUDE.md`, `GEMINI.md`, Copilot).
-- `internal/mcp`: stdio tools (`context`, `handoff`, `remember`,
-  `search`, `forget`, `sync`).
+  (`.mcp.json` for Claude Code, `.agents/mcp.json` for Freebuff) and the managed
+  `.gitignore` block. It has no instruction targets: BrainHydra writes no
+  `CLAUDE.md`, `GEMINI.md` or other per-agent file. `Footprint` (in
+  `footprint.go`) is the single declaration of every path BrainHydra writes,
+  with its kind, committed or local-only, and how to remove it; `brainhydra
+  status` and `brainhydra clean` are built on it.
+- `internal/mcp`: the `brainhydra` stdio server with tools `context`,
+  `handoff`, `remember`, `search`, `forget` and `sync`.
 - `internal/version`: the one Go release string.
-- `internal/server` and `web/`: the loopback dashboard. `web/index.html`,
-  `web/styles.css` and `web/app.js` are embedded; the look is deliberate, so
+- `internal/server` and `internal/server/web`: the loopback dashboard. The
+  files in `web/` (markup, stylesheet, scripts) are embedded; the look is deliberate, so
   change the styling only when the task asks for it.
 - `internal/project`, `internal/config`, `internal/proc`, `internal/fsutil`,
   `internal/tray`: the git-aware code map, recent projects, detached processes,
@@ -99,6 +105,13 @@ change to wording or layout belongs in a template, followed by
 - Read Freebuff Desktop's store from a copied, read-only SQLite file so its app
   is never locked.
 - Redact credentials from every digest before it reaches a committed file.
+- Every path BrainHydra writes must be listed in `harness.Footprint`; a test
+  fails when an install or sync creates an unlisted file. `clean` removes only
+  BrainHydra's own managed blocks and entries, never the user's text around
+  them.
+- The committed set is `AGENTS.md`, `.brainhydra/wiki.md`, `.brainhydra/index.md`
+  and the `.gitignore` block; everything else BrainHydra writes is local-only
+  and gitignored.
 - Take `.brainhydra/sync.lock` around any read-modify-write of the state so
   concurrent syncs cannot lose a note.
 - Never drop a stored session digest: its transcript stamp means it cannot be
@@ -111,8 +124,8 @@ change to wording or layout belongs in a template, followed by
   instructions.
 - `brainhydra doctor` reports secrets by kind, never by value; `--fix` repairs only
   BrainHydra's integrations, not memory content.
-- Freebuff has no lifecycle hooks, so its prompt belongs in `AGENTS.md` and its
-  tools in MCP.
+- Freebuff has no lifecycle hooks, so its prompt belongs in the `AGENTS.md`
+  block and its tools in MCP.
 
 ## Windows
 

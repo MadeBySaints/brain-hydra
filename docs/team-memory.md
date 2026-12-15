@@ -1,16 +1,17 @@
 # Shared team memory
 
 This is the design decision for the shared-team-memory card, not a new sync
-service. BrainHydra 1.x stays local and single-user. A team shares memory on purpose,
+service. BrainHydra stays local and single-user. A team shares memory on purpose,
 through files a person chooses to commit or export; it is never implicit and no
 transcript is ever shared.
 
 ## The decision
 
 - **The shared surface is the repository memory, not BrainHydra's state.** A team that
-  already shares a repository can share `wiki.md`, `index.md` and `AGENTS.md`.
-  Those files are written for people and agents to read, and they are the only
-  files BrainHydra renders for that purpose.
+  already shares a repository can share `AGENTS.md`, `.brainhydra/wiki.md` and
+  `.brainhydra/index.md`. Those files are written for people and agents to read,
+  they are the only files BrainHydra renders for that purpose, and they are the
+  only entry point: there are no per-agent instruction files.
 - **Local evidence stays local.** `.brainhydra/state.json`, `.brainhydra/journal.md`,
   `.brainhydra/conflicts/`, managed-block hashes, forget tombstones and every provider
   transcript are machine-local and gitignored. They are not a team artifact.
@@ -37,15 +38,15 @@ enforces them.
 
 A shared checkout should be treated as the team's copy, not one person's
 machine. `brainhydra init` writes machine-specific hook paths in `.claude/` and
-`.mcp.json`; those are gitignored so a teammate's `init` can own them.
+`.mcp.json`, and an MCP entry in `.agents/mcp.json`; those are gitignored (a managed block in `.gitignore` does it) so a teammate's `init` can own them.
 
 ## What is shared, and what is not
 
 Shared when committed:
 
-- `wiki.md`: the latest handoff, decisions, recent outcomes and a journal pointer.
-- `index.md`: the code map, with no provider transcript paths.
-- `AGENTS.md`: instructions plus the portable BrainHydra prompt.
+- `.brainhydra/wiki.md`: the latest handoff, decisions, recent outcomes and a journal pointer.
+- `.brainhydra/index.md`: the code map, with no provider transcript paths.
+- `AGENTS.md`: your instructions plus a small BrainHydra block that points agents at the two files above.
 - An archive produced by `brainhydra export`, if the team chooses to store it.
 
 Never shared by BrainHydra:

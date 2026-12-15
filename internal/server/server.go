@@ -198,6 +198,43 @@ func (s *Server) Detach() {
 	s.mu.Unlock()
 }
 
+// Forget stops watching root and drops it from the remembered list without
+// touching any file in it. `brainhydra clean` calls it so a running dashboard
+// does not regenerate what was just removed.
+func (s *Server) Forget(path string) (string, error) {
+	root, err := bank.Resolve(path)
+	if err != nil {
+		root = filepath.Clean(path)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if stop, ok := s.watchers[root]; ok {
+		close(stop)
+		delete(s.watchers, root)
+	}
+	delete(s.results, root)
+	delete(s.errors, root)
+	if s.root == root {
+		s.root = ""
+		s.lastErr = ""
+	}
+	kept := make([]config.Project, 0, len(s.cfg.Projects))
+	for _, project := range s.cfg.Projects {
+		if resolved, err := bank.Resolve(project.Path); err == nil && resolved == root {
+			continue
+		}
+		if filepath.Clean(project.Path) == root {
+			continue
+		}
+		kept = append(kept, project)
+	}
+	if len(kept) == len(s.cfg.Projects) {
+		return root, nil
+	}
+	s.cfg.Projects = kept
+	return root, s.cfg.Save()
+}
+
 // Close stops every watcher.
 func (s *Server) Close() {
 	s.mu.Lock()
@@ -488,6 +525,21 @@ func (s *Server) handleAttach(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleDetach(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "POST only", http.StatusMethodNotAllowed)
+		return
+	}
+	// An optional path detaches that project instead of the active one and also
+	// forgets it; the body is empty for the dashboard's own Detach button.
+	var body struct {
+		Path string `json:"path"`
+	}
+	_ = decode(r, &body)
+	if body.Path != "" {
+		root, err := s.Forget(body.Path)
+		if err != nil {
+			writeJSONError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true, "detached": root})
 		return
 	}
 	s.Detach()

@@ -39,10 +39,10 @@ An archive deliberately does **not** contain:
 - provider transcript paths or size/modification stamps;
 - `.brainhydra/state.json` schema internals, managed-block hashes or diagnostics;
 - forget tombstones (forgotten sessions are omitted from the export);
-- the committed `AGENTS.md`, `wiki.md` or `index.md` files.
+- the committed `AGENTS.md`, `.brainhydra/wiki.md` or `.brainhydra/index.md` files.
 
 Those values describe one machine. A target project collects its own transcript
-stamps and renders its own bank after the merge.
+stamps and renders its own memory files after the merge.
 
 ## Merge policy
 
@@ -57,7 +57,7 @@ Import is additive. It never removes a target note, handoff or digest.
   summary. Target handoffs are never evicted: imported records fill only free
   capacity in the normal 50-record history, newest imported first, and excess
   imports are reported as skipped. The combined history is sorted by timestamp,
-  so the newest record remains the brief at the top of `wiki.md`.
+  so the newest record remains the brief at the top of `.brainhydra/wiki.md`.
 - **Sessions**: matched by provider source and session ID. A matching target
   digest is **augmented**, not replaced: every non-empty target field is kept,
   the archive fills empty fields, file lists are unioned and the record count can
@@ -92,7 +92,7 @@ encrypted.
 - Import waits briefly for BrainHydra's project lock. If another process holds it, the
   import fails rather than interleaving; retry after the sync finishes.
 - Import writes a pre-import copy to `.brainhydra/state.json.pre-import` before it
-  changes state, then writes the merged state and refreshes the bank. If the
+  changes state, then writes the merged state and refreshes the memory files. If the
   refresh fails, restore that copy or fix the reported error and run `brainhydra sync`.
   Each import that changes state replaces the pre-import copy.
 
