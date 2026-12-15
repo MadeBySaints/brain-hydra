@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"lore/internal/project"
-	"lore/internal/state"
-	"lore/internal/transcripts"
+	"brainhydra/internal/project"
+	"brainhydra/internal/state"
+	"brainhydra/internal/transcripts"
 )
 
 // recapSession is one stored digest in the window, with its landing commit.

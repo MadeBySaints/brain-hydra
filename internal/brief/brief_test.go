@@ -8,9 +8,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"lore/internal/bank"
-	"lore/internal/state"
-	"lore/internal/transcripts"
+	"brainhydra/internal/bank"
+	"brainhydra/internal/state"
+	"brainhydra/internal/transcripts"
 )
 
 func fixture(t *testing.T) string {
@@ -120,7 +120,7 @@ func TestContextStartsWithTheHandoffAndStaysInsideTheBudget(t *testing.T) {
 
 func TestRecentReportsPreservedBlocks(t *testing.T) {
 	root := fixture(t)
-	conflicts := filepath.Join(root, ".lore", "conflicts")
+	conflicts := filepath.Join(root, ".brainhydra", "conflicts")
 	if err := os.MkdirAll(conflicts, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestRecentReportsPreservedBlocks(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := Recent(root)
-	if !strings.Contains(out, "1 preserved block(s) in .lore/conflicts need review") {
+	if !strings.Contains(out, "1 preserved block(s) in .brainhydra/conflicts need review") {
 		t.Fatalf("Recent hid the preserved block:\n%s", out)
 	}
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Install Lore for one user from an unpacked release archive.
+# Install BrainHydra for one user from an unpacked release archive.
 #
 #   ./install.sh [--prefix DIR] [--no-launcher]
 #
@@ -44,7 +44,7 @@ version=dev
 if [ -f "$here/VERSION" ]; then
   version=$(cat "$here/VERSION")
 fi
-for file in lore lore-desktop; do
+for file in brainhydra brainhydra-desktop; do
   if [ ! -f "$here/$file" ]; then
     echo "missing $file next to install.sh; unpack the whole archive" >&2
     exit 1
@@ -56,55 +56,55 @@ case "$prefix" in
 esac
 bin="$prefix/bin"
 mkdir -p "$bin"
-install -m 0755 "$here/lore" "$bin/lore"
-install -m 0755 "$here/lore-desktop" "$bin/lore-desktop"
+install -m 0755 "$here/brainhydra" "$bin/brainhydra"
+install -m 0755 "$here/brainhydra-desktop" "$bin/brainhydra-desktop"
 
 os=$(uname -s 2>/dev/null || echo unknown)
 if [ "$launcher" -eq 1 ]; then
   if [ "$os" = "Darwin" ]; then
-    app="$HOME/Applications/Lore.app"
+    app="$HOME/Applications/BrainHydra.app"
     mkdir -p "$app/Contents/MacOS"
-    cp "$here/lore-desktop" "$app/Contents/MacOS/lore-desktop"
-    cp "$here/lore" "$app/Contents/MacOS/lore"
-    chmod 0755 "$app/Contents/MacOS/lore" "$app/Contents/MacOS/lore-desktop"
+    cp "$here/brainhydra-desktop" "$app/Contents/MacOS/brainhydra-desktop"
+    cp "$here/brainhydra" "$app/Contents/MacOS/brainhydra"
+    chmod 0755 "$app/Contents/MacOS/brainhydra" "$app/Contents/MacOS/brainhydra-desktop"
     cat > "$app/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>Lore</string>
-  <key>CFBundleDisplayName</key><string>Lore</string>
-  <key>CFBundleIdentifier</key><string>com.madebysaints.lore</string>
+  <key>CFBundleName</key><string>BrainHydra</string>
+  <key>CFBundleDisplayName</key><string>BrainHydra</string>
+  <key>CFBundleIdentifier</key><string>com.madebysaints.brainhydra</string>
   <key>CFBundleVersion</key><string>$version</string>
   <key>CFBundleShortVersionString</key><string>$version</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleExecutable</key><string>lore-desktop</string>
+  <key>CFBundleExecutable</key><string>brainhydra-desktop</string>
   <key>LSMinimumSystemVersion</key><string>11.0</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>
 EOF
-    echo "Installed the Lore launcher in $app (unsigned)."
+    echo "Installed the BrainHydra launcher in $app (unsigned)."
   elif [ "$os" = "Linux" ]; then
     data=${XDG_DATA_HOME:-"$HOME/.local/share"}
     mkdir -p "$data/applications"
-    cat > "$data/applications/lore.desktop" <<EOF
+    cat > "$data/applications/brainhydra.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Lore
+Name=BrainHydra
 Comment=Project memory dashboard
-Exec="$bin/lore-desktop"
+Exec="$bin/brainhydra-desktop"
 Terminal=false
 Categories=Development;
 EOF
-    chmod 0644 "$data/applications/lore.desktop"
-    echo "Installed the Lore desktop entry in $data/applications/lore.desktop."
+    chmod 0644 "$data/applications/brainhydra.desktop"
+    echo "Installed the BrainHydra desktop entry in $data/applications/brainhydra.desktop."
   fi
 fi
 
-echo "Installed lore and lore-desktop in $bin."
+echo "Installed brainhydra and brainhydra-desktop in $bin."
 case ":$PATH:" in
   *":$bin:"*) ;;
   *) echo "Add $bin to PATH, for example: export PATH=\"$bin:\$PATH\"" ;;
 esac
-echo "Run: lore desktop --project /path/to/project"
+echo "Run: brainhydra desktop --project /path/to/project"

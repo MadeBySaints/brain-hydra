@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"lore/internal/bank"
-	"lore/internal/harness"
-	"lore/internal/render"
-	"lore/internal/state"
-	"lore/internal/transcripts"
+	"brainhydra/internal/bank"
+	"brainhydra/internal/harness"
+	"brainhydra/internal/render"
+	"brainhydra/internal/state"
+	"brainhydra/internal/transcripts"
 )
 
 func TestSyncCreatesAProjectShimAndAPortableAgentBlock(t *testing.T) {
@@ -24,10 +24,10 @@ func TestSyncCreatesAProjectShimAndAPortableAgentBlock(t *testing.T) {
 		t.Fatalf("project shim missing: %v", err)
 	}
 	agents := read(t, filepath.Join(root, bank.AgentsFile))
-	if !strings.Contains(agents, ".lore/bin/lore") {
+	if !strings.Contains(agents, ".brainhydra/bin/brainhydra") {
 		t.Fatalf("AGENTS.md does not name the project launcher:\n%s", agents)
 	}
-	if strings.Contains(agents, `build\lore.exe`) || strings.Contains(agents, `build/lore.exe`) {
+	if strings.Contains(agents, `build\brainhydra.exe`) || strings.Contains(agents, `build/brainhydra.exe`) {
 		t.Fatalf("AGENTS.md points at this checkout's build path:\n%s", agents)
 	}
 	if strings.Contains(agents, root) {
@@ -133,7 +133,7 @@ func TestSyncLeavesMarkerLookingProseAlone(t *testing.T) {
 	if !strings.Contains(text, "This is prose, not the managed block.") {
 		t.Fatalf("marker-looking prose was overwritten:\n%s", text)
 	}
-	if strings.Count(text, "## Project memory (Lore)") != 1 {
+	if strings.Count(text, "## Project memory (BrainHydra)") != 1 {
 		t.Fatalf("managed block was duplicated:\n%s", text)
 	}
 }
@@ -157,13 +157,13 @@ func TestSyncRecoversABareManagedBlockWithoutDuplicatingMarkers(t *testing.T) {
 	if strings.Count(text, bank.StartMarker) != 1 || strings.Count(text, bank.EndMarker) != 1 {
 		t.Fatalf("bare managed block was duplicated:\n%s", text)
 	}
-	if !strings.Contains(text, "## Project memory (Lore)") {
+	if !strings.Contains(text, "## Project memory (BrainHydra)") {
 		t.Fatalf("managed block was not restored:\n%s", text)
 	}
 	if len(result.Conflicts) == 0 {
 		t.Fatal("the hand-edited bare block was not reported")
 	}
-	conflicts, _ := filepath.Glob(filepath.Join(root, ".lore", "conflicts", "AGENTS.md.*.md"))
+	conflicts, _ := filepath.Glob(filepath.Join(root, ".brainhydra", "conflicts", "AGENTS.md.*.md"))
 	if len(conflicts) != 1 {
 		t.Fatalf("conflicts = %v", conflicts)
 	}
@@ -187,7 +187,7 @@ func TestSyncDoesNotTreatCRLFAsAnExternalEdit(t *testing.T) {
 	if len(result.Issues) != 0 || len(result.Conflicts) != 0 {
 		t.Fatalf("CRLF was reported as an external edit: issues=%+v conflicts=%+v", result.Issues, result.Conflicts)
 	}
-	if conflicts, _ := filepath.Glob(filepath.Join(root, ".lore", "conflicts", "*.md")); len(conflicts) != 0 {
+	if conflicts, _ := filepath.Glob(filepath.Join(root, ".brainhydra", "conflicts", "*.md")); len(conflicts) != 0 {
 		t.Fatalf("CRLF created conflict copies: %v", conflicts)
 	}
 }
@@ -222,48 +222,6 @@ func TestDoctorReportsMissingInstructionTargets(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, "CLAUDE.md")); err != nil {
 		t.Fatalf("doctor --fix did not restore the target: %v", err)
-	}
-}
-
-func TestDoctorWarnsAboutALegacyCursorTarget(t *testing.T) {
-	root := demoProject(t)
-	exe, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := Install(root, exe); err != nil {
-		t.Fatal(err)
-	}
-	legacy := filepath.Join(root, ".cursor", "rules", "lore.mdc")
-	if err := os.MkdirAll(filepath.Dir(legacy), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	block := bank.MarkManaged(bank.StartMarker + "\nCUSTOM LEGACY RULE\n" + bank.EndMarker)
-	if err := os.WriteFile(legacy, []byte("---\ndescription: Lore project memory\nalwaysApply: true\n---\n\n"+block+"\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	report, err := Doctor(root, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	warned := false
-	for _, check := range report.Checks {
-		if check.Name == "legacy Cursor target" && check.Status == "warn" {
-			warned = true
-		}
-	}
-	if !warned {
-		t.Fatalf("a legacy Cursor target was not reported: %+v", report.Checks)
-	}
-	if _, err := Doctor(root, true); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(legacy); !os.IsNotExist(err) {
-		t.Fatalf("doctor --fix left the legacy target: %v", err)
-	}
-	conflicts, _ := filepath.Glob(filepath.Join(root, ".lore", "conflicts", ".cursor_rules_lore.mdc.*.md"))
-	if len(conflicts) != 1 || !strings.Contains(read(t, conflicts[0]), "CUSTOM LEGACY RULE") {
-		t.Fatalf("the unhashed legacy block was not preserved: %v", conflicts)
 	}
 }
 
@@ -321,7 +279,7 @@ func TestMarkerTextInANoteDoesNotCorruptTheWiki(t *testing.T) {
 	if strings.Count(text, bank.StartMarker) != 1 || strings.Count(text, bank.EndMarker) != 1 {
 		t.Fatalf("a note marker changed the managed block:\n%s", text)
 	}
-	if !strings.Contains(text, "&lt;!-- lore:end --&gt;") {
+	if !strings.Contains(text, "&lt;!-- brainhydra:end --&gt;") {
 		t.Fatalf("the note marker was not escaped:\n%s", text)
 	}
 }
@@ -391,10 +349,10 @@ func TestSyncPreservesAnEditedManagedBlock(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(strings.Join(result.Conflicts, "\n"), "edited outside Lore") {
+	if !strings.Contains(strings.Join(result.Conflicts, "\n"), "edited outside BrainHydra") {
 		t.Fatalf("sync did not report the conflict: %+v", result.Conflicts)
 	}
-	conflicts, _ := filepath.Glob(filepath.Join(root, ".lore", "conflicts", "*.md"))
+	conflicts, _ := filepath.Glob(filepath.Join(root, ".brainhydra", "conflicts", "*.md"))
 	if len(conflicts) != 1 {
 		t.Fatalf("conflict copies = %v", conflicts)
 	}
@@ -414,40 +372,8 @@ func TestSyncPreservesAnEditedManagedBlock(t *testing.T) {
 	}
 }
 
-func TestInspectClassifiesALegacyConflictIssue(t *testing.T) {
-	root := demoProject(t)
-	if _, err := Sync(root, time.Date(2026, 12, 5, 9, 30, 0, 0, time.UTC)); err != nil {
-		t.Fatal(err)
-	}
-	st, err := state.Load(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Older state recorded the conflict only in Issues, with the copy on disk.
-	if err := os.MkdirAll(filepath.Join(root, ".lore", "conflicts"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(root, ".lore", "conflicts", "wiki.md.x.md"), []byte("old block\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	st.Diagnostics.Issues = append(st.Diagnostics.Issues, "wiki.md was edited outside Lore; the previous block was saved to .lore/conflicts/wiki.md.x.md")
-	if err := st.Save(root); err != nil {
-		t.Fatal(err)
-	}
-	status, err := Inspect(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(status.Issues) != 0 {
-		t.Fatalf("legacy conflict is still an unreadable issue: %+v", status.Issues)
-	}
-	if len(status.Conflicts) != 1 || !strings.Contains(status.Conflicts[0], "edited outside Lore") {
-		t.Fatalf("legacy conflict was not moved: %+v", status.Conflicts)
-	}
-}
-
 func TestDoctorMarkerCheckIgnoresProseMentions(t *testing.T) {
-	text := "<!-- lore:start -->\nmanaged\n<!-- lore:end -->\n\nThe docs quote `<!-- lore:start -->` and `<!-- lore:end -->`."
+	text := "<!-- brainhydra:start -->\nmanaged\n<!-- brainhydra:end -->\n\nThe docs quote `<!-- brainhydra:start -->` and `<!-- brainhydra:end -->`."
 	starts, ends, startLine, endLine := markerLines(text)
 	if starts != 1 || ends != 1 || startLine != 0 || endLine != 2 {
 		t.Fatalf("markers = %d/%d at %d/%d", starts, ends, startLine, endLine)
@@ -456,7 +382,7 @@ func TestDoctorMarkerCheckIgnoresProseMentions(t *testing.T) {
 
 func TestDoctorReportsAHealthyInstalledProject(t *testing.T) {
 	root := demoProject(t)
-	if _, err := Install(root, filepath.Join(t.TempDir(), "lore.exe")); err != nil {
+	if _, err := Install(root, filepath.Join(t.TempDir(), "brainhydra.exe")); err != nil {
 		t.Fatal(err)
 	}
 	// The fake executable path does not exist; use the test binary instead of

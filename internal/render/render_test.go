@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"lore/internal/bank"
-	"lore/internal/project"
-	"lore/internal/state"
-	"lore/internal/transcripts"
+	"brainhydra/internal/bank"
+	"brainhydra/internal/project"
+	"brainhydra/internal/state"
+	"brainhydra/internal/transcripts"
 )
 
 var update = flag.Bool("update", false, "rewrite testdata goldens")
@@ -269,12 +269,12 @@ func TestWikiPinsTheLatestHandoff(t *testing.T) {
 }
 
 func TestPromptUsesTheAbsoluteExecutableWhenKnown(t *testing.T) {
-	prompt := Prompt("/home/dev/demo", `/opt/lore/lore`)
-	if !strings.Contains(prompt, "`/opt/lore/lore remember") {
+	prompt := Prompt("/home/dev/demo", `/opt/brainhydra/brainhydra`)
+	if !strings.Contains(prompt, "`/opt/brainhydra/brainhydra remember") {
 		t.Fatalf("prompt does not name the executable:\n%s", prompt)
 	}
-	if !strings.Contains(Prompt("/home/dev/demo"), "`lore remember") {
-		t.Fatal("prompt without an executable should fall back to lore")
+	if !strings.Contains(Prompt("/home/dev/demo"), "`brainhydra remember") {
+		t.Fatal("prompt without an executable should fall back to brainhydra")
 	}
 }
 

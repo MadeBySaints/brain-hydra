@@ -68,7 +68,7 @@ type Snapshot struct {
 }
 
 var skipDirs = map[string]bool{
-	".git": true, ".lore": true, ".freebuff": true, ".idea": true, ".vs": true,
+	".git": true, ".brainhydra": true, ".freebuff": true, ".idea": true, ".vs": true,
 	".vscode": true, ".venv": true, "venv": true, "env": true, "node_modules": true,
 	"vendor": true, "build": true, "dist": true, "out": true, "target": true,
 	"__pycache__": true, ".pytest_cache": true, ".mypy_cache": true, ".next": true,
@@ -98,7 +98,7 @@ var languageByExt = map[string]string{
 var entryCandidates = []string{
 	"README.md", "AGENTS.md", "go.mod", "package.json", "Cargo.toml", "pyproject.toml",
 	"CMakeLists.txt", "Makefile", "Dockerfile", "index.html",
-	"cmd/lore/main.go", "src/main.go", "main.go",
+	"cmd/brainhydra/main.go", "src/main.go", "main.go",
 }
 
 // Scan discovers the project's source files and builds the code map. A git
@@ -125,7 +125,7 @@ func Scan(root string) (Snapshot, error) {
 
 	for _, rel := range rels {
 		rel = filepath.ToSlash(rel)
-		if rel == "" || rel == ".mcp.json" || strings.HasPrefix(rel, ".lore/") {
+		if rel == "" || rel == ".mcp.json" || strings.HasPrefix(rel, ".brainhydra/") {
 			continue
 		}
 		if skipRel(rel) {

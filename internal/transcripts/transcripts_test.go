@@ -44,10 +44,10 @@ func TestCollectReadsClaudeSessionsForThisProject(t *testing.T) {
 	if err := os.WriteFile(other, []byte(otherLine+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("LORE_CLAUDE_DIR", filepath.Dir(dir))
-	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "missing"))
-	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "missing"))
-	t.Setenv("LORE_FREEBUFF_DESKTOP_DIR", filepath.Join(t.TempDir(), "missing"))
+	t.Setenv("BRAINHYDRA_CLAUDE_DIR", filepath.Dir(dir))
+	t.Setenv("BRAINHYDRA_CODEX_DIR", filepath.Join(t.TempDir(), "missing"))
+	t.Setenv("BRAINHYDRA_FREEBUFF_DIR", filepath.Join(t.TempDir(), "missing"))
+	t.Setenv("BRAINHYDRA_FREEBUFF_DESKTOP_DIR", filepath.Join(t.TempDir(), "missing"))
 
 	sessions, seen, diag := Collect(root, nil)
 	if len(sessions) != 1 {
@@ -128,8 +128,8 @@ func TestCleanDropsInjectedContext(t *testing.T) {
 	if text != "Real request" {
 		t.Fatalf("clean = %q", text)
 	}
-	if !ignorable("Lore keeps this project's memory in three files:") {
-		t.Fatal("Lore's own prompt should be ignored as evidence")
+	if !ignorable("BrainHydra keeps this project's memory in three files:") {
+		t.Fatal("BrainHydra's own prompt should be ignored as evidence")
 	}
 	if ignorable("Add a hook for Freebuff") {
 		t.Fatal("a real request was ignored")
@@ -171,10 +171,10 @@ func TestUnreadableStoresAreReported(t *testing.T) {
 		}
 		return path
 	}
-	t.Setenv("LORE_CLAUDE_DIR", blocked("claude"))
-	t.Setenv("LORE_CODEX_DIR", blocked("codex"))
-	t.Setenv("LORE_FREEBUFF_DIR", blocked("freebuff"))
-	t.Setenv("LORE_FREEBUFF_DESKTOP_DIR", filepath.Join(t.TempDir(), "freebuff-desktop"))
+	t.Setenv("BRAINHYDRA_CLAUDE_DIR", blocked("claude"))
+	t.Setenv("BRAINHYDRA_CODEX_DIR", blocked("codex"))
+	t.Setenv("BRAINHYDRA_FREEBUFF_DIR", blocked("freebuff"))
+	t.Setenv("BRAINHYDRA_FREEBUFF_DESKTOP_DIR", filepath.Join(t.TempDir(), "freebuff-desktop"))
 
 	_, _, diag := Collect(root, nil)
 	joined := strings.Join(diag.Issues, "\n")
@@ -196,11 +196,11 @@ func isolateTranscripts(t *testing.T) (claude, codex, freebuff string) {
 	claude = filepath.Join(t.TempDir(), "claude")
 	codex = filepath.Join(t.TempDir(), "codex")
 	freebuff = filepath.Join(t.TempDir(), "freebuff")
-	t.Setenv("LORE_CLAUDE_DIR", claude)
-	t.Setenv("LORE_CODEX_DIR", codex)
-	t.Setenv("LORE_FREEBUFF_DIR", freebuff)
-	t.Setenv("LORE_FREEBUFF_DESKTOP_DIR", filepath.Join(t.TempDir(), "freebuff-desktop"))
-	t.Setenv("LORE_GEMINI_DIR", filepath.Join(t.TempDir(), "gemini"))
+	t.Setenv("BRAINHYDRA_CLAUDE_DIR", claude)
+	t.Setenv("BRAINHYDRA_CODEX_DIR", codex)
+	t.Setenv("BRAINHYDRA_FREEBUFF_DIR", freebuff)
+	t.Setenv("BRAINHYDRA_FREEBUFF_DESKTOP_DIR", filepath.Join(t.TempDir(), "freebuff-desktop"))
+	t.Setenv("BRAINHYDRA_GEMINI_DIR", filepath.Join(t.TempDir(), "gemini"))
 	return claude, codex, freebuff
 }
 

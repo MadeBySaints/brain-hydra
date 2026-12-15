@@ -43,7 +43,7 @@ func TestSendPostsALoopbackEvent(t *testing.T) {
 	if contentType != "application/json" {
 		t.Fatalf("content type = %q", contentType)
 	}
-	if !strings.HasPrefix(agent, "lore/") {
+	if !strings.HasPrefix(agent, "brainhydra/") {
 		t.Fatalf("user agent = %q", agent)
 	}
 }

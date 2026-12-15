@@ -8,7 +8,7 @@
   `AGENTS.md` is the entry route; existing overrides and higher-priority
   instructions still apply.
 - [Model Context Protocol](https://modelcontextprotocol.io/specification):
-  the stdio transport and tool schemas used by `lore mcp`.
+  the stdio transport and tool schemas used by `brainhydra mcp`.
 - [SQLite WAL](https://sqlite.org/wal.html): why Freebuff Desktop's store is
   copied with `-wal` and `-shm` before it is queried read-only.
 

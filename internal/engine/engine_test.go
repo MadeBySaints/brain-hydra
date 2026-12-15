@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"lore/internal/bank"
-	"lore/internal/fsutil"
-	"lore/internal/state"
+	"brainhydra/internal/bank"
+	"brainhydra/internal/fsutil"
+	"brainhydra/internal/state"
 )
 
 func demoProject(t *testing.T) string {
@@ -24,12 +24,12 @@ func demoProject(t *testing.T) string {
 	if err := os.WriteFile(filepath.Join(root, "cmd", "demo", "main.go"), []byte("package main\n\nfunc main() {}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("LORE_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
-	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
-	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
-	t.Setenv("LORE_FREEBUFF_DESKTOP_DIR", filepath.Join(t.TempDir(), "freebuff-desktop"))
-	t.Setenv("LORE_GEMINI_DIR", filepath.Join(t.TempDir(), "gemini"))
-	t.Setenv("LORE_NO_SPAWN", "1")
+	t.Setenv("BRAINHYDRA_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
+	t.Setenv("BRAINHYDRA_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
+	t.Setenv("BRAINHYDRA_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
+	t.Setenv("BRAINHYDRA_FREEBUFF_DESKTOP_DIR", filepath.Join(t.TempDir(), "freebuff-desktop"))
+	t.Setenv("BRAINHYDRA_GEMINI_DIR", filepath.Join(t.TempDir(), "gemini"))
+	t.Setenv("BRAINHYDRA_NO_SPAWN", "1")
 	return root
 }
 
@@ -131,7 +131,7 @@ func TestInstallRegistersBothHarnesses(t *testing.T) {
 		t.Fatal("Freebuff MCP config was not written")
 	}
 	gitignore := read(t, filepath.Join(root, ".gitignore"))
-	if !strings.Contains(gitignore, "/.lore/") {
+	if !strings.Contains(gitignore, "/.brainhydra/") {
 		t.Fatalf(".gitignore = %q", gitignore)
 	}
 	if len(result.Targets) != 3 {
@@ -146,7 +146,7 @@ func TestInstallRegistersBothHarnesses(t *testing.T) {
 
 func TestSyncRendersChangedFilesAndCoverage(t *testing.T) {
 	root := demoProject(t)
-	claude := os.Getenv("LORE_CLAUDE_DIR")
+	claude := os.Getenv("BRAINHYDRA_CLAUDE_DIR")
 	dir := filepath.Join(claude, "-demo")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
@@ -197,7 +197,7 @@ func TestSyncReportsAnUnreadableStoreAndClearsItAfterRepair(t *testing.T) {
 	if err := os.WriteFile(blocked, []byte("not a directory"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("LORE_CLAUDE_DIR", blocked)
+	t.Setenv("BRAINHYDRA_CLAUDE_DIR", blocked)
 	if _, err := Sync(root, now); err != nil {
 		t.Fatal(err)
 	}
@@ -209,7 +209,7 @@ func TestSyncReportsAnUnreadableStoreAndClearsItAfterRepair(t *testing.T) {
 		t.Fatalf("an unreadable store looked empty: %+v", status.Issues)
 	}
 
-	t.Setenv("LORE_CLAUDE_DIR", t.TempDir())
+	t.Setenv("BRAINHYDRA_CLAUDE_DIR", t.TempDir())
 	if _, err := Sync(root, now.Add(time.Minute)); err != nil {
 		t.Fatal(err)
 	}
@@ -225,7 +225,7 @@ func TestSyncReportsAnUnreadableStoreAndClearsItAfterRepair(t *testing.T) {
 func TestSyncReportsSkippedWhenAnotherProcessHoldsTheLock(t *testing.T) {
 	root := demoProject(t)
 	now := time.Date(2026, 11, 29, 12, 0, 0, 0, time.UTC)
-	lock, err := fsutil.Acquire(filepath.Join(root, ".lore", "sync.lock"))
+	lock, err := fsutil.Acquire(filepath.Join(root, ".brainhydra", "sync.lock"))
 	if err != nil {
 		t.Fatal(err)
 	}

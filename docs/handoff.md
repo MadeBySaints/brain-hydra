@@ -1,23 +1,23 @@
 # Development handoff
 
-## Lore 1.0 rebuild and briefing layer (December 5, 2026)
+## Implementation and briefing layer
 
-Lore has one job: keep three Markdown files current in the folder the user
+BrainHydra has one job: keep three Markdown files current in the folder the user
 selects, and tell each agent where they are at session start. The Go engine in
-`cmd/lore` and `internal/` is the whole implementation; the Qt sources and their
+`cmd/brainhydra` and `internal/` is the whole implementation; the Qt sources and their
 tests were removed in this rebuild.
 
 ### Memory bank
 
-`AGENTS.md` holds the user's instructions plus a managed `<!-- lore:start -->`
+`AGENTS.md` holds the user's instructions plus a managed `<!-- brainhydra:start -->`
 block with the session prompt (Freebuff and Codex read this file when a session
 starts). The committed prompt is portable: it names the three files relatively
-and points at `.lore/bin/lore` (`.lore/bin/lore.cmd` on Windows), while the
+and points at `.brainhydra/bin/brainhydra` (`.brainhydra/bin/brainhydra.cmd` on Windows), while the
 runtime hook/MCP prompt keeps the absolute executable. `wiki.md` holds the
-newest agent handoff, `lore remember` notes, the last five outcome headlines and
+newest agent handoff, `brainhydra remember` notes, the last five outcome headlines and
 a pointer to the journal; it is capped so the file every session reads stays
-short. Digests live in `.lore/state.json`; `.lore/journal.md` is a gitignored
-rendering that retention can cap, and `lore_search` reads state, falling back to
+short. Digests live in `.brainhydra/state.json`; `.brainhydra/journal.md` is a gitignored
+rendering that retention can cap, and `search` reads state, falling back to
 the journal only for projects that predate digests. `index.md` holds package purposes, commands, test
 locations, git context, layout, recent files and recent sessions. Only text
 between the markers is rewritten; missing files are created and a file without
@@ -38,8 +38,8 @@ intentional does not belong in the change.
 
 ### Engine
 
-`Sync` takes `.lore/sync.lock`, reads changed transcripts, merges digests into
-`.lore/state.json`, scans the project, renders, and rewrites the three blocks
+`Sync` takes `.brainhydra/sync.lock`, reads changed transcripts, merges digests into
+`.brainhydra/state.json`, scans the project, renders, and rewrites the three blocks
 plus the journal atomically. The watcher, Claude hooks, the MCP server and the
 dashboard all sync, so the lock is what stops one of them overwriting a note
 another just saved; a process that loses the race returns `Skipped` instead of
@@ -59,33 +59,31 @@ briefing, and `Forget` removes a note or tombstones a session; all three sync
 under the same lock. `Install` creates the files and shim, merges Claude hooks,
 registers both MCP servers, writes the instruction targets, guards
 `.gitignore`, and syncs. `Doctor` reports before it fixes; `--fix` repairs only
-Lore's integrations. A managed block edited outside Lore is copied to
-`.lore/conflicts/` before the next sync replaces it.
+BrainHydra's integrations. A managed block edited outside BrainHydra is copied to
+`.brainhydra/conflicts/` before the next sync replaces it.
 
 ### State
 
-`state.json` carries `version` (currently 3). `Load` refuses a newer schema
-instead of overwriting it, fills defaults for an older one, and records that a
-migration happened; `Save` then copies the original to `state.json.bak` before
-the first rewrite. Changing the shape of `State` means bumping `Version` and
-adding the conversion to `migrate`. Notes and handoffs are redacted before they
+`state.json` carries `version` (currently 1). `Load` refuses a file with any
+other schema instead of overwriting it. Changing the shape of `State` means
+bumping `Version`. Notes and handoffs are redacted before they
 are stored, because `wiki.md` is committed while the transcript they came from
-is not. Schema 2 adds `handoffs`, `forgotten` (source+session tombstones) and
-`blocks` (managed-block hashes for conflict detection). Schema 3 adds the
-optional journal retention policy used by `lore retain`; every digest stays in
-state, so the cap changes only the rendered journal. `lore prune` writes an
-archive and a `.lore/state.json.pre-prune` copy before removing old digests.
+is not. State holds `handoffs`, `forgotten` (source+session tombstones),
+`blocks` (managed-block hashes for conflict detection) and the
+optional journal retention policy used by `brainhydra retain`; every digest stays in
+state, so the cap changes only the rendered journal. `brainhydra prune` writes an
+archive and a `.brainhydra/state.json.pre-prune` copy before removing old digests.
 
 ### Portable archive
 
-`internal/archive` is the format seam for `lore export` and `lore import`: a
-versioned `lore-memory` JSON envelope containing notes, handoffs and session
+`internal/archive` is the format seam for `brainhydra export` and `brainhydra import`: a
+versioned `brainhydra-memory` JSON envelope containing notes, handoffs and session
 digests, with provider paths, stamps and block hashes deliberately excluded.
 Notes and handoffs are normalized by `state`, and matching sessions are augmented
 field-by-field so an import cannot blank or shorten a target digest. Target
 handoffs are never evicted at the 50-record cap; imported records fill only free
 capacity. Import validates the envelope before touching a project, runs under
-`sync.lock`, writes `.lore/state.json.pre-import`, saves the merged state and
+`sync.lock`, writes `.brainhydra/state.json.pre-import`, saves the merged state and
 refreshes the bank. A target forget tombstone wins. `docs/archive.md` is the
 operator contract; `internal/archive` and `internal/engine` cover round trips,
 redaction, cap pressure, empty and richer digests, and lock rejection.
@@ -110,9 +108,6 @@ belongs to this project.
   `~/.gemini/tmp/<slug>/chats`, filtered by `.project_root` or
   `~/.gemini/projects.json`.
 
-Cursor is not supported. Its desktop chat database records no working
-directory, so project ownership would be a guess; support and the old rule
-target were removed in December 2026.
 
 A working directory belongs to the project when it is the project folder, a
 folder below it, or a linked git worktree (`git worktree list`, fetched only
@@ -123,8 +118,8 @@ while `tool`/`changes` parts contribute paths. Cloud threads keep a row but no
 messages, so they are counted in the diagnostics (`cloudOnly`) and shown as
 uncapturable instead of the project looking empty; a store that fails to read is
 reported as an issue and is not stamped, so the next sync retries it.
-`LORE_CLAUDE_DIR`, `LORE_CODEX_DIR`, `LORE_FREEBUFF_DIR`,
-`LORE_FREEBUFF_DESKTOP_DIR` and `LORE_GEMINI_DIR` point the roots at temporary
+`BRAINHYDRA_CLAUDE_DIR`, `BRAINHYDRA_CODEX_DIR`, `BRAINHYDRA_FREEBUFF_DIR`,
+`BRAINHYDRA_FREEBUFF_DESKTOP_DIR` and `BRAINHYDRA_GEMINI_DIR` point the roots at temporary
 folders in tests.
 
 An unreadable Claude Code, Codex or Freebuff CLI root is reported as an issue
@@ -136,7 +131,7 @@ read (12 of each, with a count of the rest), and the union of both for search
 and commit matching. Every digest passes a credential scrub before it reaches
 `wiki.md`, which is committed while the provider's transcript is not. Each
 source reports coverage — transcripts read, how many belong to this project, how
-many to other folders — which `lore status` prints, so a source that is being
+many to other folders — which `brainhydra status` prints, so a source that is being
 skipped is visible instead of looking empty.
 
 ### Agents
@@ -144,24 +139,24 @@ skipped is visible instead of looking empty.
 Claude Code gets SessionStart, UserPromptSubmit, Stop, PreCompact and SessionEnd
 hooks in `.claude/settings.local.json`, in exec form with the absolute
 executable. SessionStart returns `additionalContext`; every event starts a
-detached sync. Claude Code also gets Lore's MCP server in the project
+detached sync. Claude Code also gets BrainHydra's MCP server in the project
 `.mcp.json`, so the tools named by the prompt are callable; like the hooks file,
 it is gitignored because it names this machine's executable and project path.
 Freebuff exposes no lifecycle hook, so its prompt is the AGENTS.md block it reads
-at chat start, and its tools come from `.agents/mcp.json` (`lore_context`,
-`lore_handoff`, `lore_remember`, `lore_search`, `lore_forget`, `lore_sync`).
-The same MCP server is registered for Claude Code. `lore_context` accepts
+at chat start, and its tools come from `.agents/mcp.json` (`context`,
+`handoff`, `remember`, `search`, `forget`, `sync`).
+The same MCP server is registered for Claude Code. `context` accepts
 `mode: "recent"` and `maxBytes`; the latest handoff comes first, then decisions,
-then recent outcomes and the code map. `lore_search` ranks session digests,
+then recent outcomes and the code map. `search` ranks session digests,
 notes and memory lines, supports `source:`, `file:` and `after:`, and falls back
-to journal lines for projects whose state predates digests. `lore_handoff`
+to journal lines for projects whose state predates digests. `handoff`
 records a standalone summary/next/avoid/open briefing and an optional https board
 card link; forgetting a session leaves a tombstone so a later transcript change
 cannot resurrect it.
 
 ### Dashboard
 
-`lore desktop` serves the embedded dashboard on `127.0.0.1`, browses folders
+`brainhydra desktop` serves the embedded dashboard on `127.0.0.1`, browses folders
 server-side, attaches projects, previews the three files, records notes and
 handoffs, and runs one 30-second silent watcher per attached project. A project
 switch does not stop the other watchers, and the portfolio view shows every
@@ -190,7 +185,7 @@ has no write action or sync protocol.
 gofmt -l cmd internal
 go vet ./...
 go test ./...
-go build -o build/lore ./cmd/lore
+go build -o build/brainhydra ./cmd/brainhydra
 ```
 
 `internal/render` owns the golden documents, the handoff position, the outcome
@@ -207,12 +202,11 @@ cross-origin refusal.
 ### Remaining platform work
 
 Freebuff Cloud chats cannot be captured: their transcript is server-side and
-there is no export API, so Lore counts them. Freebuff CLI keys its store by the
+there is no export API, so BrainHydra counts them. Freebuff CLI keys its store by the
 project folder name, so two projects with the same folder name share a store and
-Lore cannot tell those chats apart; verify a real store before changing that
+BrainHydra cannot tell those chats apart; verify a real store before changing that
 reader. Gemini's JSONL and legacy JSON forms are covered by fixtures, but the
 slash-command and subagent variants should be checked against a real store
-before changing that reader. Cursor support was removed (its transcript has no
-working directory). The installed
+before changing that reader. The installed
 Windows app has to be rebuilt with `bin/package-go-windows.ps1` (Inno Setup 6)
 and reopened for a human check after a change that affects it.

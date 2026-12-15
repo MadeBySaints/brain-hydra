@@ -1,5 +1,5 @@
-// Command lore-desktop opens Lore's dashboard without leaving a console open.
-// The Windows build uses the GUI subsystem; the child lore.exe keeps serving.
+// Command brainhydra-desktop opens BrainHydra's dashboard without leaving a console open.
+// The Windows build uses the GUI subsystem; the child brainhydra.exe keeps serving.
 package main
 
 import (
@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"runtime"
 
-	"lore/internal/proc"
+	"brainhydra/internal/proc"
 )
 
 func main() {
@@ -15,11 +15,11 @@ func main() {
 	if err != nil {
 		os.Exit(1)
 	}
-	name := "lore"
+	name := "brainhydra"
 	if runtime.GOOS == "windows" {
-		name = "lore.exe"
+		name = "brainhydra.exe"
 	}
-	// The shortcut starts Lore in the notification area, so a coding session
+	// The shortcut starts BrainHydra in the notification area, so a coding session
 	// does not need the dashboard window open.
 	args := append([]string{"desktop", "--tray"}, os.Args[1:]...)
 	if err := proc.Start(filepath.Join(filepath.Dir(exe), name), args...); err != nil {

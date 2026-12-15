@@ -1,6 +1,6 @@
 # Read-only mobile view
 
-`lore desktop` serves a small mobile-sized page on the same loopback origin at
+`brainhydra desktop` serves a small mobile-sized page on the same loopback origin at
 `/mobile`. It shows the active project's name, health, latest handoff and counts
 so the resuming view is readable on a phone-sized browser without opening the
 full dashboard.

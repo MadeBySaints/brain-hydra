@@ -8,13 +8,13 @@ import (
 	"sort"
 	"strings"
 
-	"lore/internal/bank"
-	"lore/internal/state"
+	"brainhydra/internal/bank"
+	"brainhydra/internal/state"
 )
 
 // Conflict is one preserved managed block waiting for review. Text is the block
-// Lore replaced, kept so a hand edit is never silently lost. Name is only the
-// file name inside .lore/conflicts, never an absolute path.
+// BrainHydra replaced, kept so a hand edit is never silently lost. Name is only the
+// file name inside .brainhydra/conflicts, never an absolute path.
 type Conflict struct {
 	Name string `json:"name"`
 	Text string `json:"text"`
@@ -27,7 +27,7 @@ func Conflicts(root string) ([]Conflict, error) {
 	if err != nil {
 		return nil, err
 	}
-	dir := filepath.Join(resolved, ".lore", "conflicts")
+	dir := filepath.Join(resolved, ".brainhydra", "conflicts")
 	entries, err := os.ReadDir(dir)
 	if os.IsNotExist(err) {
 		return nil, nil
@@ -90,7 +90,7 @@ func PromptForConflict(root, name string) (ConflictPrompt, error) {
 }
 
 // DismissConflict deletes one preserved block after the user has reviewed it.
-// Only a plain file name inside .lore/conflicts is accepted, so a command or a
+// Only a plain file name inside .brainhydra/conflicts is accepted, so a command or a
 // dashboard request cannot reach another file.
 func DismissConflict(root, name string) error {
 	path, err := conflictPath(root, name)
@@ -125,23 +125,21 @@ func DismissAllConflicts(root string) (int, error) {
 
 var conflictTimestamp = regexp.MustCompile(`^(.*)\.\d{8}-\d{6}(?:\.\d+)?\.md$`)
 
-// shellSafeConflictName matches the names Lore writes into .lore/conflicts. The
+// shellSafeConflictName matches the names BrainHydra writes into .brainhydra/conflicts. The
 // prompt may be run by an agent, so a hand-placed file name with shell syntax
 // must not be interpolated into the dismiss command. A leading dash is refused
 // too, so the name cannot be read as a flag.
 var shellSafeConflictName = regexp.MustCompile(`^[A-Za-z0-9.][A-Za-z0-9._-]*$`)
 
 // conflictTarget recovers the managed file a copy came from. The state's
-// conflict sentence is authoritative; older instruction-target copies have no
-// sentence, so a timestamped bank file name is the only safe hint.
+// conflict sentence is authoritative; a copy with no sentence falls back to its\n// timestamped bank file name.
 func conflictTarget(root, name string) string {
 	if st, err := state.Load(root); err == nil {
-		messages := append(append([]string{}, st.Diagnostics.Conflicts...), st.Diagnostics.Issues...)
-		for _, message := range messages {
+		for _, message := range st.Diagnostics.Conflicts {
 			if !strings.HasSuffix(message, name) {
 				continue
 			}
-			if index := strings.Index(message, " was edited outside Lore"); index > 0 {
+			if index := strings.Index(message, " was edited outside BrainHydra"); index > 0 {
 				target := strings.TrimSpace(message[:index])
 				if safeConflictTarget(target) {
 					return target
@@ -151,9 +149,7 @@ func conflictTarget(root, name string) string {
 	}
 	if match := conflictTimestamp.FindStringSubmatch(name); match != nil {
 		base := match[1]
-		// A flattened legacy target (_ for a path separator) is not a real
-		// path, so only an unambiguous bank file name is used as a hint.
-		if safeConflictTarget(base) && !strings.Contains(base, "_") {
+		if safeConflictTarget(base) {
 			return base
 		}
 	}
@@ -169,32 +165,32 @@ func safeConflictTarget(target string) bool {
 }
 
 func buildConflictPrompt(root string, conflict Conflict, target string) string {
-	copyRel := filepath.ToSlash(filepath.Join(".lore", "conflicts", conflict.Name))
+	copyRel := filepath.ToSlash(filepath.Join(".brainhydra", "conflicts", conflict.Name))
 	var prompt strings.Builder
-	prompt.WriteString("Resolve a Lore managed-block conflict in this project.\n\n")
+	prompt.WriteString("Resolve a BrainHydra managed-block conflict in this project.\n\n")
 	fmt.Fprintf(&prompt, "Project root: %s\n", root)
 	fmt.Fprintf(&prompt, "Preserved copy: %s\n", copyRel)
 	if target != "" {
 		fmt.Fprintf(&prompt, "Live file: %s\n", target)
 	} else {
-		prompt.WriteString("Live file: locate the managed file named by the preserved copy (run `lore status` if unsure).\n")
+		prompt.WriteString("Live file: locate the managed file named by the preserved copy (run `brainhydra status` if unsure).\n")
 	}
-	prompt.WriteString("\nLore only owns the text between `<!-- lore:start -->` and `<!-- lore:end -->`.\n")
-	prompt.WriteString("Someone edited that managed block outside Lore, so Lore saved the old text and\n")
+	prompt.WriteString("\nBrainHydra only owns the text between `<!-- brainhydra:start -->` and `<!-- brainhydra:end -->`.\n")
+	prompt.WriteString("Someone edited that managed block outside BrainHydra, so BrainHydra saved the old text and\n")
 	prompt.WriteString("replaced it with the freshly generated block. The hand edit may contain intent\n")
 	prompt.WriteString("worth keeping, but it must not be put back inside the markers.\n\n")
 	prompt.WriteString("1. Read the preserved copy and compare it with the current managed block.\n")
 	prompt.WriteString("2. Identify what the hand edit was trying to change or record.\n")
-	prompt.WriteString("3. Keep anything useful outside the lore markers, or record it with\n")
-	prompt.WriteString("   `lore remember \"...\"` / in the notes, or change the code the block describes.\n")
-	prompt.WriteString("4. Run `lore sync` from the project root and confirm no new conflict appears\n")
-	prompt.WriteString("   (if `lore` is not on PATH, use `.lore/bin/lore`, or `.lore/bin/lore.cmd`\n")
+	prompt.WriteString("3. Keep anything useful outside the brainhydra markers, or record it with\n")
+	prompt.WriteString("   `brainhydra remember \"...\"` / in the notes, or change the code the block describes.\n")
+	prompt.WriteString("4. Run `brainhydra sync` from the project root and confirm no new conflict appears\n")
+	prompt.WriteString("   (if `brainhydra` is not on PATH, use `.brainhydra/bin/brainhydra`, or `.brainhydra/bin/brainhydra.cmd`\n")
 	prompt.WriteString("   on Windows).\n")
 	prompt.WriteString("5. Remove the reviewed copy, then report what you moved and why:\n")
 	if shellSafeConflictName.MatchString(conflict.Name) {
-		fmt.Fprintf(&prompt, "   `lore conflicts --dismiss %s`\n", conflict.Name)
+		fmt.Fprintf(&prompt, "   `brainhydra conflicts --dismiss %s`\n", conflict.Name)
 	} else {
-		prompt.WriteString("   `lore conflicts --dismiss` with the copy's file name, quoted for your shell\n")
+		prompt.WriteString("   `brainhydra conflicts --dismiss` with the copy's file name, quoted for your shell\n")
 	}
 	prompt.WriteString("   (same launcher as step 4). Do not use `--dismiss-all`.\n\n")
 	prompt.WriteString("Preserved block:\n")
@@ -226,20 +222,20 @@ func markdownFence(text string) string {
 func conflictPath(root, name string) (string, error) {
 	if name == "" || name != filepath.Base(name) || strings.ContainsAny(name, `/\`) ||
 		!strings.HasSuffix(strings.ToLower(name), ".md") {
-		return "", fmt.Errorf("give one preserved-block file name from `lore conflicts`")
+		return "", fmt.Errorf("give one preserved-block file name from `brainhydra conflicts`")
 	}
 	resolved, err := bank.Resolve(root)
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(resolved, ".lore", "conflicts", name), nil
+	return filepath.Join(resolved, ".brainhydra", "conflicts", name), nil
 }
 
 // preservedBlockExists tells whether a conflict recorded in diagnostics still
 // has its file. A dismissed block must stop being reported before the next sync
 // rewrites the diagnostics.
 func preservedBlockExists(root, message string) bool {
-	const marker = ".lore/conflicts/"
+	const marker = ".brainhydra/conflicts/"
 	index := strings.Index(message, marker)
 	if index < 0 {
 		return true

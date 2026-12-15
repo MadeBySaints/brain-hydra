@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"lore/internal/archive"
-	"lore/internal/bank"
-	"lore/internal/brief"
-	"lore/internal/state"
-	"lore/internal/transcripts"
+	"brainhydra/internal/archive"
+	"brainhydra/internal/bank"
+	"brainhydra/internal/brief"
+	"brainhydra/internal/state"
+	"brainhydra/internal/transcripts"
 )
 
 func TestRetentionShortensTheJournalAndThenPruneArchivesOldDigests(t *testing.T) {

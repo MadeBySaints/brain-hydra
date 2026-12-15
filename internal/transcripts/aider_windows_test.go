@@ -20,7 +20,7 @@ func TestAiderLockedHistoryIsRetried(t *testing.T) {
 		t.Fatal(err)
 	}
 	// No sharing flags: this is the same lock a running writer can hold, and
-	// the next Lore sync must still see the failure instead of caching it.
+	// the next BrainHydra sync must still see the failure instead of caching it.
 	handle, err := syscall.CreateFile(name, syscall.GENERIC_READ, 0, nil, syscall.OPEN_EXISTING, syscall.FILE_ATTRIBUTE_NORMAL, 0)
 	if err != nil {
 		t.Fatal(err)

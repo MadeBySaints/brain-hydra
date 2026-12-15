@@ -52,12 +52,12 @@ jobs:
       - name: Install a Linux archive into a temporary prefix
         run: |
           tmp=$(mktemp -d)
-          tar -xzf build/releases/*/lore_*_linux_amd64.tar.gz -C "$tmp"
-          "$tmp"/lore_*/install.sh --prefix "$tmp/prefix" --no-launcher
-          "$tmp/prefix/bin/lore" --version
+          tar -xzf build/releases/*/brainhydra_*_linux_amd64.tar.gz -C "$tmp"
+          "$tmp"/brainhydra_*/install.sh --prefix "$tmp/prefix" --no-launcher
+          "$tmp/prefix/bin/brainhydra" --version
       - uses: actions/upload-artifact@v4
         with:
-          name: lore-unix-archives
+          name: brainhydra-unix-archives
           path: |
             build/releases/*/*.tar.gz
             build/releases/*/SHA256SUMS

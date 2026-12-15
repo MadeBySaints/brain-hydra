@@ -40,7 +40,7 @@ func (claudeSource) Collect(c *collector) {
 }
 
 func claudeRoot() string {
-	if dir := os.Getenv("LORE_CLAUDE_DIR"); dir != "" {
+	if dir := os.Getenv("BRAINHYDRA_CLAUDE_DIR"); dir != "" {
 		return dir
 	}
 	home, _ := os.UserHomeDir()
@@ -77,7 +77,7 @@ func (c *collector) parseClaude(path, source string) (Session, bool) {
 		}
 		// A transcript's working directory decides ownership once: the project
 		// folder, a folder below it, or a worktree. Deciding at the first
-		// record also stops Lore reading another project's chat further.
+		// record also stops BrainHydra reading another project's chat further.
 		if line.CWD != "" && !matched {
 			if !c.owns(line.CWD) {
 				c.coverOther(source)

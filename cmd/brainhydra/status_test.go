@@ -9,13 +9,13 @@ import (
 )
 
 func TestStatusPrintsPreservedConflicts(t *testing.T) {
-	t.Setenv("LORE_NO_SPAWN", "1")
-	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
-	t.Setenv("LORE_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
-	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
-	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
+	t.Setenv("BRAINHYDRA_NO_SPAWN", "1")
+	t.Setenv("BRAINHYDRA_CONFIG_DIR", t.TempDir())
+	t.Setenv("BRAINHYDRA_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
+	t.Setenv("BRAINHYDRA_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
+	t.Setenv("BRAINHYDRA_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
 	root := portfolioTestProject(t, "conflicted", "status marker")
-	conflicts := filepath.Join(root, ".lore", "conflicts")
+	conflicts := filepath.Join(root, ".brainhydra", "conflicts")
 	if err := os.MkdirAll(conflicts, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestStatusPrintsPreservedConflicts(t *testing.T) {
 	writer.Close()
 	os.Stdout = old
 	out, _ := io.ReadAll(reader)
-	if !strings.Contains(string(out), "Preserved:  1 block(s) in .lore/conflicts need review") {
+	if !strings.Contains(string(out), "Preserved:  1 block(s) in .brainhydra/conflicts need review") {
 		t.Fatalf("status did not report the conflict:\n%s", out)
 	}
 }

@@ -1,10 +1,10 @@
 #requires -Version 5.1
 <#
 .SYNOPSIS
-    Pull open GitHub pull requests or issues onto the Lore board in BoardHydra.
+    Pull open GitHub pull requests or issues onto the BrainHydra board in BoardHydra.
 
 .DESCRIPTION
-    The board is "Lore - Buffy's Workboard" on boardhydra.com.
+    The board is "BrainHydra - Buffy's Workboard" on boardhydra.com.
 
     -Command setup    creates the "commands", "pull requests" and "github issues"
                       lists and the pinned /ghpr and /ghissue command cards.
@@ -15,7 +15,7 @@
     duplicate anything. Nothing is moved, completed or pinned by ghpr/ghissue.
 
     The board key is read from BOARDHYDRA_API_KEY and BOARDHYDRA_BOARD_ID, or
-    from %USERPROFILE%\.boardhydra\lore-board.env. Never commit that file.
+    from %USERPROFILE%\.boardhydra\brainhydra-board.env. Never commit that file.
     Set BOARDHYDRA_ENV_FILE to use a different file, BOARDHYDRA_URL to point at
     another BoardHydra server.
 
@@ -31,7 +31,7 @@ param(
     [ValidateSet('setup', 'ghpr', 'ghissue')]
     [string]$Command,
 
-    [string]$Repo = 'MadeBySaints/lore',
+    [string]$Repo = 'MadeBySaints/brain-hydra',
 
     [ValidateRange(1, 100)]
     [int]$Limit = 100,
@@ -47,7 +47,7 @@ try {
 } catch { }
 
 $boardBase = if ($env:BOARDHYDRA_URL) { $env:BOARDHYDRA_URL.TrimEnd('/') } else { 'https://boardhydra.com/api/v1' }
-$envFile = if ($env:BOARDHYDRA_ENV_FILE) { $env:BOARDHYDRA_ENV_FILE } else { Join-Path $HOME '.boardhydra\lore-board.env' }
+$envFile = if ($env:BOARDHYDRA_ENV_FILE) { $env:BOARDHYDRA_ENV_FILE } else { Join-Path $HOME '.boardhydra\brainhydra-board.env' }
 
 function Import-BoardEnv {
     param([string]$Path)
@@ -156,7 +156,7 @@ function Ensure-CommandCard {
 }
 
 $prCommandCard = @'
-Pulls the open GitHub pull requests for MadeBySaints/lore onto this board.
+Pulls the open GitHub pull requests for MadeBySaints/brain-hydra onto this board.
 
 Run:
 powershell -NoProfile -ExecutionPolicy Bypass -File bin/gh-board.ps1 -Command ghpr
@@ -167,7 +167,7 @@ Script: bin/gh-board.ps1  -  Agent command: .claude/commands/ghpr.md
 '@
 
 $issueCommandCard = @'
-Pulls the open GitHub issues for MadeBySaints/lore onto this board.
+Pulls the open GitHub issues for MadeBySaints/brain-hydra onto this board.
 
 Run:
 powershell -NoProfile -ExecutionPolicy Bypass -File bin/gh-board.ps1 -Command ghissue

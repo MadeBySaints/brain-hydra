@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"lore/internal/notify"
+	"brainhydra/internal/notify"
 )
 
 func TestRememberSendsOneNoteEvent(t *testing.T) {

@@ -1,4 +1,4 @@
-// Package server is Lore's local desktop dashboard.
+// Package server is BrainHydra's local desktop dashboard.
 package server
 
 import (
@@ -17,11 +17,11 @@ import (
 	"sync"
 	"time"
 
-	"lore/internal/bank"
-	"lore/internal/config"
-	"lore/internal/engine"
-	"lore/internal/portfolio"
-	"lore/internal/state"
+	"brainhydra/internal/bank"
+	"brainhydra/internal/config"
+	"brainhydra/internal/engine"
+	"brainhydra/internal/portfolio"
+	"brainhydra/internal/state"
 )
 
 // The dashboard and the mobile view are five files under web/ so the styling,
@@ -131,7 +131,7 @@ func (s *Server) Select(path string) error {
 		return err
 	}
 	if !portfolio.Initialized(root) {
-		return fmt.Errorf("%s has no memory yet; run lore init", root)
+		return fmt.Errorf("%s has no memory yet; run brainhydra init", root)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -291,11 +291,6 @@ func healthOf(status engine.Status, conflicts int, lastError string, now time.Ti
 		bad = append(bad, "Sync failed: "+lastError)
 	}
 	for _, issue := range status.Issues {
-		// Older state recorded preserved blocks in Issues. The conflict count
-		// below already names them, and a conflict is not an unreadable store.
-		if strings.Contains(issue, "was edited outside Lore") {
-			continue
-		}
 		bad = append(bad, "Could not read: "+issue)
 	}
 	var missing []string
@@ -314,7 +309,7 @@ func healthOf(status engine.Status, conflicts int, lastError string, now time.Ti
 		warn = append(warn, "Preserved block: "+conflict)
 	}
 	if conflicts > len(status.Conflicts) {
-		warn = append(warn, fmt.Sprintf("%d preserved block(s) in .lore/conflicts need review.", conflicts))
+		warn = append(warn, fmt.Sprintf("%d preserved block(s) in .brainhydra/conflicts need review.", conflicts))
 	}
 	if status.LastSync.IsZero() {
 		warn = append(warn, "The project has not synced yet.")
@@ -518,7 +513,7 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 	}
 	if result.Skipped {
 		writeJSONStatus(w, http.StatusConflict, map[string]any{
-			"error":   "Another Lore process is writing this project; try again in a moment.",
+			"error":   "Another BrainHydra process is writing this project; try again in a moment.",
 			"skipped": true,
 		})
 		return
@@ -697,7 +692,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 
 // handleConflicts lists the preserved managed blocks, builds an agent prompt
 // for one, and dismisses one after the user has reviewed it. Generating a
-// prompt changes nothing; dismissing deletes the copy in .lore/conflicts.
+// prompt changes nothing; dismissing deletes the copy in .brainhydra/conflicts.
 func (s *Server) handleConflicts(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	root := s.root

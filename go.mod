@@ -1,4 +1,4 @@
-module lore
+module brainhydra
 
 go 1.23
 

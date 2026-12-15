@@ -1,19 +1,19 @@
 # Portable memory archives
 
-`lore export` writes a project's notes, handoffs and session digests to one
-versioned JSON file. `lore import` merges that file into another project without
+`brainhydra export` writes a project's notes, handoffs and session digests to one
+versioned JSON file. `brainhydra import` merges that file into another project without
 deleting anything. Use it to back up the local memory, move it to a new machine,
-or seed a new project without copying `.lore/state.json` and its machine-specific
+or seed a new project without copying `.brainhydra/state.json` and its machine-specific
 transcript stamps.
 
 ```sh
 # Write an archive; use --output - to write JSON to stdout.
-lore export --project /path/to/source --output ./lore-memory.json
-lore import --project /path/to/target ./lore-memory.json
+brainhydra export --project /path/to/source --output ./brainhydra-memory.json
+brainhydra import --project /path/to/target ./brainhydra-memory.json
 
 # The project defaults to the current directory.
-lore export --output ./lore-memory.json
-lore import ./lore-memory.json
+brainhydra export --output ./brainhydra-memory.json
+brainhydra import ./brainhydra-memory.json
 ```
 
 On PowerShell, use the same arguments; a path containing spaces must be quoted.
@@ -22,7 +22,7 @@ reads the archive from stdin.
 
 ## What is in the archive
 
-The envelope has `"format": "lore-memory"`, `"version": 1`, `"exportedAt"` and a
+The envelope has `"format": "brainhydra-memory"`, `"version": 1`, `"exportedAt"` and a
 display-only project name. The payload is:
 
 | Field | Contents |
@@ -31,13 +31,13 @@ display-only project name. The payload is:
 | `handoffs` | Summary, source, author, next steps, approaches to avoid, open questions and an optional board card URL, with original timestamps. |
 | `sessions` | Session digests: source, ID, times, title, asked prompts, what was done, changed/read files and counts, model, execution hint, commit hash/subject and record count. |
 
-A digest with no prompt, result or file is treated as empty by Lore and omitted;
+A digest with no prompt, result or file is treated as empty by BrainHydra and omitted;
 a title alone is not enough to call it memory.
 
 An archive deliberately does **not** contain:
 
 - provider transcript paths or size/modification stamps;
-- `.lore/state.json` schema internals, managed-block hashes or diagnostics;
+- `.brainhydra/state.json` schema internals, managed-block hashes or diagnostics;
 - forget tombstones (forgotten sessions are omitted from the export);
 - the committed `AGENTS.md`, `wiki.md` or `index.md` files.
 
@@ -69,13 +69,13 @@ Import is additive. It never removes a target note, handoff or digest.
   stamps. The next normal sync still reads new transcripts and refreshes the
   bank.
 
-A second import of the same archive is a no-op. `lore import --json` prints the
+A second import of the same archive is a no-op. `brainhydra import --json` prints the
 add/skip counts and the resulting sync summary. If both sides have full handoff
 history, import adds no handoffs rather than deleting a target one.
 
 ## Redaction and trust
 
-Every note, handoff and digest field is passed through Lore's credential scrub
+Every note, handoff and digest field is passed through BrainHydra's credential scrub
 on export **and again on import**: API keys, tokens, private keys and
 `password=`/`token=`-style assignments become `[redacted]`. Local transcript paths
 are removed. A hand-written archive is still untrusted input: inspect it before
@@ -86,15 +86,15 @@ encrypted.
 ## Compatibility and failures
 
 - A file with another `format` is rejected before any project file is touched.
-- A newer archive schema is refused with an upgrade message. This build reads
+- A newer archive schema is refused. This build reads
   schema 1 only.
 - A malformed archive is rejected; the target state is left untouched.
-- Import waits briefly for Lore's project lock. If another process holds it, the
+- Import waits briefly for BrainHydra's project lock. If another process holds it, the
   import fails rather than interleaving; retry after the sync finishes.
-- Import writes a pre-import copy to `.lore/state.json.pre-import` before it
+- Import writes a pre-import copy to `.brainhydra/state.json.pre-import` before it
   changes state, then writes the merged state and refreshes the bank. If the
-  refresh fails, restore that copy or fix the reported error and run `lore sync`.
+  refresh fails, restore that copy or fix the reported error and run `brainhydra sync`.
   Each import that changes state replaces the pre-import copy.
 
-For state-file recovery and migration of an older `.lore/state.json`, see
+For state-file recovery, see
 [recovery.md](recovery.md).

@@ -81,7 +81,7 @@ func MeaningfulSessions(in []Session) []Session {
 type Diagnostics struct {
 	CloudOnly int      `json:"cloudOnly,omitempty"`
 	Issues    []string `json:"issues,omitempty"`
-	// Conflicts are managed blocks a person edited outside Lore. They are
+	// Conflicts are managed blocks a person edited outside BrainHydra. They are
 	// warnings with a preserved copy, not unreadable stores.
 	Conflicts []string `json:"conflicts,omitempty"`
 	// DesktopRead records whether the Desktop store was parsed this run. When it
@@ -89,7 +89,7 @@ type Diagnostics struct {
 	// it to zero.
 	DesktopRead bool `json:"-"`
 	// Coverage counts read events per source and how many of those reads belong
-	// to this project, so a source that is being skipped is visible in `lore
+	// to this project, so a source that is being skipped is visible in `brainhydra
 	// status` instead of looking empty. A transcript is read when it is new or
 	// changes, so this is a read count, not a count of distinct conversations;
 	// a Desktop store that changes every sync can read the same threads again.

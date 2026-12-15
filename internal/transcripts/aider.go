@@ -9,7 +9,7 @@ import (
 
 // aiderSource reads Aider's in-project history. Aider does not keep a global
 // store with a project field, but it writes .aider.chat.history.md in the
-// project it ran in, which is exactly the ownership Lore needs.
+// project it ran in, which is exactly the ownership BrainHydra needs.
 type aiderSource struct{}
 
 func (aiderSource) Name() string { return "aider" }

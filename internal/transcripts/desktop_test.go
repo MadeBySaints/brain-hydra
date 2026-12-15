@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// newDesktopDB builds the subset of the Freebuff Desktop schema Lore reads.
+// newDesktopDB builds the subset of the Freebuff Desktop schema BrainHydra reads.
 func newDesktopDB(t *testing.T, path string) *sql.DB {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -174,7 +174,7 @@ func TestCollectReadsLegacyFreebuffDesktopStore(t *testing.T) {
 	root := t.TempDir()
 	isolateTranscripts(t)
 	base := t.TempDir()
-	t.Setenv("LORE_FREEBUFF_DESKTOP_DIR", base)
+	t.Setenv("BRAINHYDRA_FREEBUFF_DESKTOP_DIR", base)
 
 	dir := filepath.Join(base, "projects", "Quartet-Office-1234")
 	if err := os.MkdirAll(dir, 0o755); err != nil {

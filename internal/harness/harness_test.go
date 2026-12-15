@@ -16,7 +16,7 @@ func TestInstallClaudeKeepsUnrelatedSettingsAndIsIdempotent(t *testing.T) {
   "permissions": {"allow": ["Read"]},
   "hooks": {
     "Stop": [{"hooks": [{"type": "command", "command": "echo existing"}, {"type": "command", "command": "other-tool", "args": ["hook", "--project", "/elsewhere"]}]}],
-    "SessionStart": [{"hooks": [{"type": "command", "command": "old-lore", "args": ["hook", "--project", "/old"]}]}]
+    "SessionStart": [{"hooks": [{"type": "command", "command": "old-brainhydra", "args": ["hook", "--project", "/old"]}]}]
   }
 }`
 	path := filepath.Join(root, ".claude", "settings.local.json")
@@ -38,7 +38,7 @@ func TestInstallClaudeKeepsUnrelatedSettingsAndIsIdempotent(t *testing.T) {
 	hooks := settings["hooks"].(map[string]any)
 	stop := hooks["Stop"].([]any)
 	if len(stop) != 2 {
-		t.Fatalf("Stop has %d groups, want the existing one plus Lore's", len(stop))
+		t.Fatalf("Stop has %d groups, want the existing one plus BrainHydra's", len(stop))
 	}
 	stopHooks := stop[0].(map[string]any)["hooks"].([]any)
 	if len(stopHooks) != 2 {
@@ -52,7 +52,7 @@ func TestInstallClaudeKeepsUnrelatedSettingsAndIsIdempotent(t *testing.T) {
 	}
 	start := hooks["SessionStart"].([]any)
 	if len(start) != 1 {
-		t.Fatalf("SessionStart has %d groups, want only the replaced Lore hook", len(start))
+		t.Fatalf("SessionStart has %d groups, want only the replaced BrainHydra hook", len(start))
 	}
 	handler := start[0].(map[string]any)["hooks"].([]any)[0].(map[string]any)
 	args := handler["args"].([]any)
@@ -75,7 +75,7 @@ func TestInstallClaudeMCPKeepsOtherServers(t *testing.T) {
 	if err := os.WriteFile(path, []byte(seed), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	changed, err := InstallClaudeMCP(root, `C:\Lore\lore.exe`)
+	changed, err := InstallClaudeMCP(root, `C:\BrainHydra\brainhydra.exe`)
 	if err != nil || !changed {
 		t.Fatalf("InstallClaudeMCP = %v, %v", changed, err)
 	}
@@ -83,18 +83,18 @@ func TestInstallClaudeMCPKeepsOtherServers(t *testing.T) {
 	if _, ok := servers["other"]; !ok {
 		t.Fatal("unrelated MCP server was dropped")
 	}
-	lore := servers["lore"].(map[string]any)
-	if lore["command"] != `C:\Lore\lore.exe` {
-		t.Fatalf("lore command = %v", lore["command"])
+	brainhydra := servers["brainhydra"].(map[string]any)
+	if brainhydra["command"] != `C:\BrainHydra\brainhydra.exe` {
+		t.Fatalf("brainhydra command = %v", brainhydra["command"])
 	}
-	args := lore["args"].([]any)
+	args := brainhydra["args"].([]any)
 	if args[0] != "mcp" || args[1] != "--project" || args[2] != root {
-		t.Fatalf("lore args = %v", args)
+		t.Fatalf("brainhydra args = %v", args)
 	}
 	if !ClaudeMCPInstalled(root) {
 		t.Fatal("ClaudeMCPInstalled is false after install")
 	}
-	if changed, err := InstallClaudeMCP(root, `C:\Lore\lore.exe`); err != nil || changed {
+	if changed, err := InstallClaudeMCP(root, `C:\BrainHydra\brainhydra.exe`); err != nil || changed {
 		t.Fatalf("second install changed the file (%v, %v)", changed, err)
 	}
 }
@@ -109,7 +109,7 @@ func TestInstallFreebuffKeepsOtherServers(t *testing.T) {
 	if err := os.WriteFile(path, []byte(seed), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := InstallFreebuff(root, `C:\Lore\lore.exe`); err != nil {
+	if _, err := InstallFreebuff(root, `C:\BrainHydra\brainhydra.exe`); err != nil {
 		t.Fatal(err)
 	}
 	raw, err := os.ReadFile(path)
@@ -124,13 +124,13 @@ func TestInstallFreebuffKeepsOtherServers(t *testing.T) {
 	if _, ok := servers["other"]; !ok {
 		t.Fatal("unrelated MCP server was dropped")
 	}
-	lore := servers["lore"].(map[string]any)
-	if lore["command"] != `C:\Lore\lore.exe` {
-		t.Fatalf("lore command = %v", lore["command"])
+	brainhydra := servers["brainhydra"].(map[string]any)
+	if brainhydra["command"] != `C:\BrainHydra\brainhydra.exe` {
+		t.Fatalf("brainhydra command = %v", brainhydra["command"])
 	}
-	args := lore["args"].([]any)
+	args := brainhydra["args"].([]any)
 	if args[0] != "mcp" || args[1] != "--project" || args[2] != root {
-		t.Fatalf("lore args = %v", args)
+		t.Fatalf("brainhydra args = %v", args)
 	}
 	if !FreebuffInstalled(root) {
 		t.Fatal("FreebuffInstalled is false after install")
@@ -148,7 +148,7 @@ func TestEnsureGitignoreKeepsUserRules(t *testing.T) {
 	}
 	raw, _ := os.ReadFile(path)
 	text := string(raw)
-	if !contains(text, "node_modules/") || !contains(text, "/.lore/") || !contains(text, ".claude/settings.local.json") || !contains(text, "/.mcp.json") || !contains(text, "/.agents/mcp.json") {
+	if !contains(text, "node_modules/") || !contains(text, "/.brainhydra/") || !contains(text, ".claude/settings.local.json") || !contains(text, "/.mcp.json") || !contains(text, "/.agents/mcp.json") {
 		t.Fatalf("gitignore = %q", text)
 	}
 	changed, err := EnsureGitignore(root)

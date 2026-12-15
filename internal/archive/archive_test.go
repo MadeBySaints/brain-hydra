@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"lore/internal/state"
-	"lore/internal/transcripts"
+	"brainhydra/internal/state"
+	"brainhydra/internal/transcripts"
 )
 
 func TestRoundTripRedactsAndStripsLocalPaths(t *testing.T) {
@@ -270,8 +270,8 @@ func TestDecodeRejectsWrongFormatAndVersions(t *testing.T) {
 	cases := []string{
 		`not json`,
 		`{"format":"other","version":1}`,
-		`{"format":"lore-memory","version":2}`,
-		`{"format":"lore-memory","version":0}`,
+		`{"format":"brainhydra-memory","version":2}`,
+		`{"format":"brainhydra-memory","version":0}`,
 	}
 	for _, raw := range cases {
 		if _, err := Decode([]byte(raw)); err == nil {

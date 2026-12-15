@@ -24,7 +24,7 @@ func write(path string, data []byte, mode os.FileMode) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(dir, ".lore-tmp-*")
+	tmp, err := os.CreateTemp(dir, ".brainhydra-tmp-*")
 	if err != nil {
 		return err
 	}

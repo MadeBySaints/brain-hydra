@@ -10,24 +10,24 @@ only counting bytes.
 Run the built CLI against this repository at each budget:
 
 ```sh
-./build/lore context --max-bytes 4000  > /tmp/context-4000.txt
-./build/lore context --max-bytes 12000 > /tmp/context-12000.txt
-./build/lore context --max-bytes 24000 > /tmp/context-24000.txt
+./build/brainhydra context --max-bytes 4000  > /tmp/context-4000.txt
+./build/brainhydra context --max-bytes 12000 > /tmp/context-12000.txt
+./build/brainhydra context --max-bytes 24000 > /tmp/context-24000.txt
 ```
 
 Split each output on its `--- section ---` headers and record the bytes kept per
 section. Then ask three resume questions and check whether the answer is present
 in the text. The questions are about the real project, not a synthetic fixture:
 
-1. **What shipped, and what must not be claimed?** The handoff should say 1.0.1
-   is released and that a clean-profile install must not be claimed.
+1. **What shipped, and what must not be claimed?** The handoff should say what
+   is released and what must not be claimed.
 2. **How do concurrent writers avoid losing notes?** `wiki.md` should mention
-   `.lore/sync.lock`. The prompt names `AGENTS.md`, but `context` does not include
+   `.brainhydra/sync.lock`. The prompt names `AGENTS.md`, but `context` does not include
    that file's body, so the check is on the wiki decision.
 3. **Where does the dashboard live and how is it embedded?** The code map should
    name `internal/server` and the embedded `web` files.
 
-## Measured on 6 Dec 2026 (Lore 1.0.1 tree)
+## Measured on 6 Dec 2026 (this repository)
 
 | Budget | Output bytes | Sections kept (bytes) | Q1 release | Q2 sync lock | Q3 dashboard |
 | --- | --- | --- | --- | --- | --- |

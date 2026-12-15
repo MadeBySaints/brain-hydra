@@ -1,9 +1,9 @@
-# lore:start
-/.lore/
+# brainhydra:start
+/.brainhydra/
 .claude/settings.local.json
 /.mcp.json
 /.agents/mcp.json
-# lore:end
+# brainhydra:end
 
 /build/
 rsrc.syso

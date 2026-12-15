@@ -1,5 +1,5 @@
 // Package notify posts opt-in change events to a local HTTP endpoint. It is
-// deliberately silent unless LORE_WEBHOOK_URL is set, never retries, and sends
+// deliberately silent unless BRAINHYDRA_WEBHOOK_URL is set, never retries, and sends
 // no transcript text: a board or editor reacts to a note or handoff, not to the
 // raw conversation.
 package notify
@@ -18,18 +18,18 @@ import (
 	"strings"
 	"time"
 
-	"lore/internal/version"
+	"brainhydra/internal/version"
 )
 
 const (
 	// URLEnv is the endpoint. An empty value disables notifications.
-	URLEnv = "LORE_WEBHOOK_URL"
+	URLEnv = "BRAINHYDRA_WEBHOOK_URL"
 	// TokenEnv is sent as a bearer token when set.
-	TokenEnv = "LORE_WEBHOOK_TOKEN"
+	TokenEnv = "BRAINHYDRA_WEBHOOK_TOKEN"
 	// AllowRemoteEnv opts into a non-loopback endpoint. Without it, a remote
 	// URL is refused so project memory is not posted off the machine by
 	// accident.
-	AllowRemoteEnv = "LORE_WEBHOOK_ALLOW_REMOTE"
+	AllowRemoteEnv = "BRAINHYDRA_WEBHOOK_ALLOW_REMOTE"
 	// Timeout keeps a dead receiver from delaying a sync or a note.
 	Timeout = 2 * time.Second
 )
@@ -88,7 +88,7 @@ func Send(root string, event Event) error {
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "lore/"+version.Version)
+	req.Header.Set("User-Agent", "brainhydra/"+version.Version)
 	if token := strings.TrimSpace(os.Getenv(TokenEnv)); token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}

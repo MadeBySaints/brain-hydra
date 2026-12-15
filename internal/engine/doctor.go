@@ -8,12 +8,12 @@ import (
 	"strings"
 	"time"
 
-	"lore/internal/bank"
-	"lore/internal/harness"
-	"lore/internal/project"
-	"lore/internal/render"
-	"lore/internal/state"
-	"lore/internal/transcripts"
+	"brainhydra/internal/bank"
+	"brainhydra/internal/harness"
+	"brainhydra/internal/project"
+	"brainhydra/internal/render"
+	"brainhydra/internal/state"
+	"brainhydra/internal/transcripts"
 )
 
 // DoctorCheck is one diagnostic line.
@@ -23,7 +23,7 @@ type DoctorCheck struct {
 	Detail string `json:"detail"`
 }
 
-// DoctorReport is what `lore doctor` prints and returns as JSON.
+// DoctorReport is what `brainhydra doctor` prints and returns as JSON.
 type DoctorReport struct {
 	Root   string        `json:"root"`
 	OK     bool          `json:"ok"`
@@ -32,7 +32,7 @@ type DoctorReport struct {
 }
 
 // Doctor checks the memory files, state, integrations, prompt, stores and
-// conflicts. With fix set it repairs only Lore's own integrations; it never
+// conflicts. With fix set it repairs only BrainHydra's own integrations; it never
 // rewrites user text or deletes memory.
 func Doctor(root string, fix bool) (DoctorReport, error) {
 	resolved, err := bank.Resolve(root)
@@ -78,22 +78,12 @@ func Doctor(root string, fix bool) (DoctorReport, error) {
 		} else {
 			check("instruction target repair", "fail", err.Error())
 		}
-		if removed, err := harness.RemoveLegacyInstructionTargets(root); err == nil {
-			for _, target := range removed {
-				report.Fixed = append(report.Fixed, "removed "+target)
-			}
-		} else {
-			check("legacy target cleanup", "fail", err.Error())
-		}
 	}
 
 	if missing := harness.MissingInstructionTargets(root); len(missing) == 0 {
 		check("instruction targets", "ok", "CLAUDE.md, GEMINI.md and Copilot blocks present")
 	} else {
-		check("instruction targets", "warn", "missing: "+strings.Join(missing, ", ")+"; run `lore doctor --fix`")
-	}
-	if harness.HasLegacyInstructionTarget(root) {
-		check("legacy Cursor target", "warn", ".cursor/rules/lore.mdc still carries Lore's old block; run `lore doctor --fix` to remove it")
+		check("instruction targets", "warn", "missing: "+strings.Join(missing, ", ")+"; run `brainhydra doctor --fix`")
 	}
 
 	for _, name := range bank.Files {
@@ -106,7 +96,7 @@ func Doctor(root string, fix bool) (DoctorReport, error) {
 		starts, ends, startLine, endLine := markerLines(text)
 		switch {
 		case starts == 0 && ends == 0:
-			check(name, "fail", "no lore markers; run `lore sync`")
+			check(name, "fail", "no brainhydra markers; run `brainhydra sync`")
 		case starts != 1 || ends != 1:
 			check(name, "fail", fmt.Sprintf("expected one start and one end marker, found %d and %d", starts, ends))
 		case startLine > endLine:
@@ -136,17 +126,17 @@ func Doctor(root string, fix bool) (DoctorReport, error) {
 			h := st.LatestHandoff()
 			check("handoff", "ok", fmt.Sprintf("%s · %s", h.At.Format("2 Jan 2006 15:04"), h.Summary))
 		}
-		if conflicts, _ := filepath.Glob(filepath.Join(root, ".lore", "conflicts", "*.md")); len(conflicts) > 0 {
-			check("conflicts", "warn", fmt.Sprintf("%d preserved block(s) in .lore/conflicts; review them", len(conflicts)))
+		if conflicts, _ := filepath.Glob(filepath.Join(root, ".brainhydra", "conflicts", "*.md")); len(conflicts) > 0 {
+			check("conflicts", "warn", fmt.Sprintf("%d preserved block(s) in .brainhydra/conflicts; review them", len(conflicts)))
 		}
 	}
 
 	events, commands := harness.ClaudeHookInfo(root)
 	switch {
 	case events == 0:
-		check("Claude hooks", "warn", "not installed; run `lore doctor --fix` or `lore init`")
+		check("Claude hooks", "warn", "not installed; run `brainhydra doctor --fix` or `brainhydra init`")
 	case events < len(harness.ClaudeEvents()):
-		check("Claude hooks", "warn", fmt.Sprintf("%d of %d lifecycle hooks installed; run `lore doctor --fix`", events, len(harness.ClaudeEvents())))
+		check("Claude hooks", "warn", fmt.Sprintf("%d of %d lifecycle hooks installed; run `brainhydra doctor --fix`", events, len(harness.ClaudeEvents())))
 	default:
 		missing := []string{}
 		for _, command := range commands {
@@ -169,12 +159,12 @@ func Doctor(root string, fix bool) (DoctorReport, error) {
 		{"Freebuff MCP", filepath.Join(root, ".agents", "mcp.json"), harness.FreebuffInstalled(root)},
 	} {
 		if !mcp.ok {
-			check(mcp.name, "warn", "no Lore server; run `lore doctor --fix`")
+			check(mcp.name, "warn", "no BrainHydra server; run `brainhydra doctor --fix`")
 			continue
 		}
 		command, ok := mcpCommand(mcp.path)
 		if !ok {
-			check(mcp.name, "fail", "Lore entry has no command")
+			check(mcp.name, "fail", "BrainHydra entry has no command")
 			continue
 		}
 		if _, err := os.Stat(command); err != nil {
@@ -186,12 +176,12 @@ func Doctor(root string, fix bool) (DoctorReport, error) {
 	if _, err := os.Stat(render.ShimPath(root)); err == nil {
 		check("project shim", "ok", filepath.ToSlash(render.ShimPath(root)))
 	} else {
-		check("project shim", "warn", "missing; the committed prompt cannot run `lore` without PATH")
+		check("project shim", "warn", "missing; the committed prompt cannot run `brainhydra` without PATH")
 	}
-	if raw, err := os.ReadFile(filepath.Join(root, ".gitignore")); err == nil && strings.Contains(string(raw), "/.lore/") {
+	if raw, err := os.ReadFile(filepath.Join(root, ".gitignore")); err == nil && strings.Contains(string(raw), "/.brainhydra/") {
 		check("gitignore", "ok", "local state is ignored")
 	} else {
-		check("gitignore", "warn", "missing the Lore guard; run `lore doctor --fix`")
+		check("gitignore", "warn", "missing the BrainHydra guard; run `brainhydra doctor --fix`")
 	}
 
 	for _, name := range bank.Files {
@@ -223,7 +213,7 @@ func Doctor(root string, fix bool) (DoctorReport, error) {
 			}
 		}
 		if info, err := os.Stat(filepath.Join(root, bank.IndexFile)); err == nil && !newest.IsZero() && newest.After(info.ModTime().Add(2*time.Minute)) {
-			check("index freshness", "warn", "a source file is newer than index.md; run `lore sync`")
+			check("index freshness", "warn", "a source file is newer than index.md; run `brainhydra sync`")
 		} else {
 			check("index freshness", "ok", "index.md is current")
 		}
@@ -273,6 +263,6 @@ func mcpCommand(path string) (string, bool) {
 	if json.Unmarshal(raw, &config) != nil {
 		return "", false
 	}
-	server, ok := config.Servers["lore"]
+	server, ok := config.Servers["brainhydra"]
 	return server.Command, ok && server.Command != ""
 }

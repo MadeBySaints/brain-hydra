@@ -35,7 +35,7 @@ func (freebuffSource) Collect(c *collector) {
 }
 
 func freebuffRoot() string {
-	if dir := os.Getenv("LORE_FREEBUFF_DIR"); dir != "" {
+	if dir := os.Getenv("BRAINHYDRA_FREEBUFF_DIR"); dir != "" {
 		return dir
 	}
 	if dir := os.Getenv("FREEBUFF_CONFIG_DIR"); dir != "" {

@@ -1,4 +1,4 @@
-// Package archive moves a project's portable memory between Lore projects.
+// Package archive moves a project's portable memory between BrainHydra projects.
 //
 // The archive intentionally holds only notes, handoffs and session digests. It
 // does not hold provider stamps, local transcript paths, managed-block hashes or
@@ -13,14 +13,14 @@ import (
 	"strings"
 	"time"
 
-	"lore/internal/state"
-	"lore/internal/transcripts"
+	"brainhydra/internal/state"
+	"brainhydra/internal/transcripts"
 )
 
 const (
 	// Format identifies the JSON envelope. It is deliberately not a provider
 	// transcript format, so importing the wrong file fails before any write.
-	Format = "lore-memory"
+	Format = "brainhydra-memory"
 	// Version is the archive schema this build writes and reads.
 	Version = 1
 )
@@ -128,10 +128,10 @@ func Decode(raw []byte) (Archive, error) {
 		return a, fmt.Errorf("archive is not valid JSON: %w", err)
 	}
 	if a.Format != Format {
-		return a, fmt.Errorf("not a Lore memory archive (format %q)", a.Format)
+		return a, fmt.Errorf("not a BrainHydra memory archive (format %q)", a.Format)
 	}
 	if a.Version > Version {
-		return a, fmt.Errorf("archive uses schema %d, this build reads %d; upgrade Lore", a.Version, Version)
+		return a, fmt.Errorf("archive uses schema %d, this build reads %d", a.Version, Version)
 	}
 	if a.Version != Version {
 		return a, fmt.Errorf("archive schema %d is not supported; this build reads %d", a.Version, Version)

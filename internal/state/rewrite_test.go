@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"lore/internal/transcripts"
+	"brainhydra/internal/transcripts"
 )
 
 func TestHandoffIsRedactedAndTheLatestWins(t *testing.T) {
@@ -129,10 +129,10 @@ func TestForgetNoteMatchesExactlyAndKeepsTheRest(t *testing.T) {
 	}
 }
 
-func TestSchemaTwoInitializesTheBlockMap(t *testing.T) {
+func TestLoadInitializesTheBlockMap(t *testing.T) {
 	root := t.TempDir()
 	old := `{"version":1,"notes":[{"at":"2026-12-01T10:00:00Z","text":"keep"}],"sessions":[]}`
-	if err := os.MkdirAll(filepath.Join(root, ".lore"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, ".brainhydra"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(Path(root), []byte(old), 0o644); err != nil {
@@ -143,7 +143,7 @@ func TestSchemaTwoInitializesTheBlockMap(t *testing.T) {
 		t.Fatal(err)
 	}
 	if s.Version != Version || s.Blocks == nil {
-		t.Fatalf("migrated state = version %d blocks %v", s.Version, s.Blocks)
+		t.Fatalf("loaded state = version %d blocks %v", s.Version, s.Blocks)
 	}
 	if s.Handoffs != nil || s.Forgotten != nil {
 		t.Fatalf("new slices should start empty: %+v", s)

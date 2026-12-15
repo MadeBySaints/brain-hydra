@@ -41,7 +41,7 @@ function markdown(src) {
       continue;
     }
     if (code) { fence.push(raw); continue; }
-    // Lore's managed-block markers are bookkeeping, not prose. Check this after
+    // BrainHydra's managed-block markers are bookkeeping, not prose. Check this after
     // the fence branch so a comment inside a code block is preserved.
     if (/^\s*<!--.*-->\s*$/.test(raw)) continue;
     const line = raw.trim();
@@ -100,7 +100,7 @@ function render() {
   const attached = data.portfolio && data.portfolio.length;
   if (!data.attached && !attached) {
     main.innerHTML = '<div class="empty"><h1>Your project\'s memory, kept silently.</h1>' +
-      '<p>Choose a folder. Lore creates AGENTS.md, wiki.md and index.md if they are missing, installs the Claude Code hooks, registers its Freebuff MCP tools, and keeps the files current while you work.</p>' +
+      '<p>Choose a folder. BrainHydra creates AGENTS.md, wiki.md and index.md if they are missing, installs the Claude Code hooks, registers its Freebuff MCP tools, and keeps the files current while you work.</p>' +
       '<button class="btn" onclick="openPicker()">Choose a project folder</button></div>';
     return;
   }
@@ -117,7 +117,7 @@ function render() {
   const banner = data.lastError ? '<div class="banner bad">' + esc(data.lastError) + '</div>' : "";
   const suppressCloud = !!(data.settings && data.settings.suppressCloudWarnings);
   const cloudNotice = status.cloudOnly && !suppressCloud
-    ? '<div class="banner">' + status.cloudOnly + ' chat(s) ran in Freebuff Cloud and have no local transcript. Use a local/BYOK model for chats Lore should keep.</div>'
+    ? '<div class="banner">' + status.cloudOnly + ' chat(s) ran in Freebuff Cloud and have no local transcript. Use a local/BYOK model for chats BrainHydra should keep.</div>'
     : "";
   const conflictNotice = status.conflictCount
     ? '<div class="banner">' + status.conflictCount + ' preserved block(s) need review. <button class="btn ghost" onclick="openConflicts()">Review</button></div>'

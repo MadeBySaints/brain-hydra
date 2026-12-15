@@ -1,4 +1,4 @@
-// Package mcp serves Lore's memory bank over MCP stdio, which is how Freebuff
+// Package mcp serves BrainHydra's memory bank over MCP stdio, which is how Freebuff
 // and other MCP-capable agents reach it.
 package mcp
 
@@ -12,12 +12,12 @@ import (
 	"strings"
 	"time"
 
-	"lore/internal/bank"
-	"lore/internal/brief"
-	"lore/internal/engine"
-	"lore/internal/render"
-	"lore/internal/state"
-	"lore/internal/version"
+	"brainhydra/internal/bank"
+	"brainhydra/internal/brief"
+	"brainhydra/internal/engine"
+	"brainhydra/internal/render"
+	"brainhydra/internal/state"
+	"brainhydra/internal/version"
 )
 
 const protocolVersion = "2025-06-18"
@@ -93,7 +93,7 @@ func handle(root string, req request) (any, *rpcError) {
 		return map[string]any{
 			"protocolVersion": protocolVersion,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
-			"serverInfo":      map[string]any{"name": "lore", "version": version.Version},
+			"serverInfo":      map[string]any{"name": "brainhydra", "version": version.Version},
 			"instructions":    render.Prompt(root, exe),
 		}, nil
 	case "ping":
@@ -120,8 +120,8 @@ func tools() []tool {
 	}
 	return []tool{
 		{
-			Name:        "lore_context",
-			Description: "Read the project's Lore memory. Call once at the start of a session, before planning. The latest agent handoff and decisions come first; mode=recent returns only the resuming view. maxBytes keeps the result inside a context budget.",
+			Name:        "context",
+			Description: "Read the project's BrainHydra memory. Call once at the start of a session, before planning. The latest agent handoff and decisions come first; mode=recent returns only the resuming view. maxBytes keeps the result inside a context budget.",
 			InputSchema: schema(map[string]any{
 				"query":    map[string]any{"type": "string", "description": "Optional topic to rank matching sessions and notes"},
 				"mode":     map[string]any{"type": "string", "enum": []string{"full", "recent"}, "description": "full (default) or recent for an in-flight handoff"},
@@ -129,7 +129,7 @@ func tools() []tool {
 			}),
 		},
 		{
-			Name:        "lore_handoff",
+			Name:        "handoff",
 			Description: "Record where this session stopped: a short summary, what is next, what to avoid, and open questions. Use it when you stop before the work is finished; the next agent sees it first.",
 			InputSchema: schema(map[string]any{
 				"summary": map[string]any{"type": "string", "description": "What was done, in one or two sentences"},
@@ -142,14 +142,14 @@ func tools() []tool {
 			}, "summary"),
 		},
 		{
-			Name:        "lore_remember",
+			Name:        "remember",
 			Description: "Record a durable decision, fact or gotcha in wiki.md. Use one sentence.",
 			InputSchema: schema(map[string]any{
 				"note": map[string]any{"type": "string", "description": "The decision or fact to keep"},
 			}, "note"),
 		},
 		{
-			Name:        "lore_search",
+			Name:        "search",
 			Description: "Search the ranked session history, notes and memory files. Supports source:, file: and after: filters. Session hits include their result and landed commit.",
 			InputSchema: schema(map[string]any{
 				"query": map[string]any{"type": "string", "description": "Terms, optionally in quotes, plus source:, file: or after:YYYY-MM"},
@@ -157,7 +157,7 @@ func tools() []tool {
 			}, "query"),
 		},
 		{
-			Name:        "lore_forget",
+			Name:        "forget",
 			Description: "Remove a note or forget a session digest. A forgotten session is tombstoned, so a later transcript change cannot bring it back. Identify the source as well as the session ID.",
 			InputSchema: schema(map[string]any{
 				"note":    map[string]any{"type": "string", "description": "Exact note text to remove"},
@@ -166,7 +166,7 @@ func tools() []tool {
 			}),
 		},
 		{
-			Name:        "lore_sync",
+			Name:        "sync",
 			Description: "Read new saved sessions and refresh wiki.md, index.md and AGENTS.md now.",
 			InputSchema: schema(map[string]any{}),
 		},
@@ -189,7 +189,7 @@ func call(root string, raw json.RawMessage) (any, *rpcError) {
 		return strings.TrimSpace(value)
 	}
 	switch params.Name {
-	case "lore_context":
+	case "context":
 		mode := stringArg("mode")
 		maxBytes := 0
 		if value, ok := params.Arguments["maxBytes"].(float64); ok {
@@ -199,7 +199,7 @@ func call(root string, raw json.RawMessage) (any, *rpcError) {
 			return text(brief.Recent(root, maxBytes)), nil
 		}
 		return text(brief.Context(root, stringArg("query"), maxBytes)), nil
-	case "lore_handoff":
+	case "handoff":
 		summary := stringArg("summary")
 		if summary == "" {
 			return nil, &rpcError{Code: -32602, Message: "summary is required"}
@@ -214,23 +214,23 @@ func call(root string, raw json.RawMessage) (any, *rpcError) {
 			Card:    stringArg("card"),
 		}, time.Now())
 		if err != nil {
-			return text("Lore could not record the handoff: " + err.Error()), nil
+			return text("BrainHydra could not record the handoff: " + err.Error()), nil
 		}
 		return text("Handoff recorded. It is now the first thing the next agent reads."), nil
-	case "lore_remember":
+	case "remember":
 		note := stringArg("note")
 		if note == "" {
 			return nil, &rpcError{Code: -32602, Message: "note is required"}
 		}
 		result, added, err := engine.Remember(root, note, time.Now())
 		if err != nil {
-			return text("Lore could not record that: " + err.Error()), nil
+			return text("BrainHydra could not record that: " + err.Error()), nil
 		}
 		if !added {
 			return text("That note is already in wiki.md."), nil
 		}
 		return text(fmt.Sprintf("Recorded in %s (%d sessions, %d notes).", filepath.Join(root, bank.WikiFile), result.Sessions, result.Notes)), nil
-	case "lore_search":
+	case "search":
 		query := stringArg("query")
 		if query == "" {
 			return nil, &rpcError{Code: -32602, Message: "query is required"}
@@ -240,19 +240,19 @@ func call(root string, raw json.RawMessage) (any, *rpcError) {
 			limit = int(value)
 		}
 		return text(brief.Search(root, query, limit)), nil
-	case "lore_forget":
+	case "forget":
 		result, removed, err := engine.Forget(root, stringArg("source"), stringArg("session"), stringArg("note"), time.Now())
 		if err != nil {
-			return text("Lore could not forget that: " + err.Error()), nil
+			return text("BrainHydra could not forget that: " + err.Error()), nil
 		}
 		return text(fmt.Sprintf("Forgot %d record(s); %d sessions and %d notes remain.", removed, result.Sessions, result.Notes)), nil
-	case "lore_sync":
+	case "sync":
 		result, err := engine.Sync(root, time.Now())
 		if err != nil {
-			return text("Lore could not sync: " + err.Error()), nil
+			return text("BrainHydra could not sync: " + err.Error()), nil
 		}
 		if result.Skipped {
-			return text("Lore is already syncing this project; try again in a moment."), nil
+			return text("BrainHydra is already syncing this project; try again in a moment."), nil
 		}
 		return text(fmt.Sprintf("Synced %s: %d sessions, %d notes, %d files.", root, result.Sessions, result.Notes, result.Files)), nil
 	default:
