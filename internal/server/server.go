@@ -297,7 +297,7 @@ func healthOf(status engine.Status, conflicts int, lastError string, now time.Ti
 	for _, file := range []struct {
 		name    string
 		present bool
-	}{{"AGENTS.md", status.Agents}, {"wiki.md", status.Wiki}, {"index.md", status.Index}} {
+	}{{bank.AgentsFile, status.Agents}, {bank.WikiFile, status.Wiki}, {bank.IndexFile, status.Index}} {
 		if !file.present {
 			missing = append(missing, file.name)
 		}
@@ -620,13 +620,9 @@ func splitLines(value string) []string {
 }
 
 func (s *Server) handleFile(w http.ResponseWriter, r *http.Request) {
-	name := r.URL.Query().Get("name")
-	allowed := false
-	for _, candidate := range bank.Files {
-		if candidate == name {
-			allowed = true
-		}
-	}
+	// The page labels the memory files by base name; accept that and the
+	// project-relative path.
+	name, allowed := bank.Canonical(r.URL.Query().Get("name"))
 	s.mu.Lock()
 	root := s.root
 	s.mu.Unlock()

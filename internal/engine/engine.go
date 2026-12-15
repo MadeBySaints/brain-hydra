@@ -140,11 +140,10 @@ func Import(root string, raw []byte, now time.Time) (ImportResult, error) {
 // InstallResult summarizes connect/init.
 type InstallResult struct {
 	Result
-	ClaudeHooks bool     `json:"claudeHooks"`
-	ClaudeMCP   bool     `json:"claudeMCP"`
-	FreebuffMCP bool     `json:"freebuffMCP"`
-	Gitignore   bool     `json:"gitignore"`
-	Targets     []string `json:"targets,omitempty"`
+	ClaudeHooks bool `json:"claudeHooks"`
+	ClaudeMCP   bool `json:"claudeMCP"`
+	FreebuffMCP bool `json:"freebuffMCP"`
+	Gitignore   bool `json:"gitignore"`
 }
 
 // Status describes a project's memory bank for the UI and `brainhydra status`.
@@ -173,8 +172,8 @@ type Status struct {
 	HandoffCard string    `json:"handoffCard,omitempty"`
 }
 
-// Sync reads new transcripts, then rewrites the generated section of all three
-// memory files. Text outside the brainhydra markers is never touched. Only one BrainHydra
+// Sync reads new transcripts, then rewrites the generated section of AGENTS.md,
+// .brainhydra/wiki.md and .brainhydra/index.md. Text outside the brainhydra markers is never touched. Only one BrainHydra
 // process writes a project at a time; a second one returns Skipped rather than
 // racing the watcher, a hook or the MCP server.
 func Sync(root string, now time.Time) (Result, error) {
@@ -210,6 +209,13 @@ func syncProject(root string, now time.Time, useLock, notifySync bool) (Result, 
 	result.Created = created
 	if err := ensureShim(root); err != nil {
 		return result, err
+	}
+	// State and journal hold session digests, so a git project must never see
+	// them as untracked files, even when only `sync` has been run.
+	if _, err := os.Stat(filepath.Join(root, ".git")); err == nil {
+		if _, err := harness.EnsureGitignore(root); err != nil {
+			return result, err
+		}
 	}
 
 	st, err := state.Load(root)
@@ -269,7 +275,7 @@ func syncProject(root string, now time.Time, useLock, notifySync bool) (Result, 
 	}
 
 	// The journal keeps every digest, including the ones wiki.md no longer
-	// renders, and stays local: .brainhydra is gitignored while wiki.md is committed.
+	// renders, and stays local: only wiki.md and index.md in .brainhydra are committed.
 	if err := fsutil.WriteString(bank.JournalPath(root), docs.Journal); err != nil {
 		return result, err
 	}
@@ -419,7 +425,7 @@ func setManagedBlock(root string, st *state.State, name, body string, now time.T
 		if ok {
 			previous := st.Blocks[name]
 			if previous != "" && previous != bank.Hash(current) {
-				conflictRel := filepath.ToSlash(filepath.Join(".brainhydra", "conflicts", fmt.Sprintf("%s.%s.md", name, now.Format("20060102-150405"))))
+				conflictRel := filepath.ToSlash(filepath.Join(bank.Dir, "conflicts", fmt.Sprintf("%s.%s.md", bank.ShortName(name), now.Format("20060102-150405"))))
 				if err := fsutil.WriteString(filepath.Join(root, filepath.FromSlash(conflictRel)), current+"\n"); err != nil {
 					return false, err
 				}
@@ -475,10 +481,6 @@ func Install(root, exe string) (InstallResult, error) {
 	if err != nil {
 		return InstallResult{}, err
 	}
-	targets, err := harness.InstallInstructionTargets(root, render.PortablePrompt())
-	if err != nil {
-		return InstallResult{}, err
-	}
 	result, err := Sync(root, time.Now())
 	if err != nil {
 		return InstallResult{}, err
@@ -490,7 +492,6 @@ func Install(root, exe string) (InstallResult, error) {
 		ClaudeMCP:   claudeMCPChanged || harness.ClaudeMCPInstalled(root),
 		FreebuffMCP: freebuffChanged || harness.FreebuffInstalled(root),
 		Gitignore:   gitChanged,
-		Targets:     targets,
 	}, nil
 }
 

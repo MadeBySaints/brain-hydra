@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -71,19 +72,6 @@ func Doctor(root string, fix bool) (DoctorReport, error) {
 		} else {
 			check("gitignore repair", "fail", err.Error())
 		}
-		if targets, err := harness.InstallInstructionTargets(root, render.PortablePrompt()); err == nil {
-			for _, target := range targets {
-				report.Fixed = append(report.Fixed, target)
-			}
-		} else {
-			check("instruction target repair", "fail", err.Error())
-		}
-	}
-
-	if missing := harness.MissingInstructionTargets(root); len(missing) == 0 {
-		check("instruction targets", "ok", "CLAUDE.md, GEMINI.md and Copilot blocks present")
-	} else {
-		check("instruction targets", "warn", "missing: "+strings.Join(missing, ", ")+"; run `brainhydra doctor --fix`")
 	}
 
 	for _, name := range bank.Files {
@@ -178,10 +166,15 @@ func Doctor(root string, fix bool) (DoctorReport, error) {
 	} else {
 		check("project shim", "warn", "missing; the committed prompt cannot run `brainhydra` without PATH")
 	}
-	if raw, err := os.ReadFile(filepath.Join(root, ".gitignore")); err == nil && strings.Contains(string(raw), "/.brainhydra/") {
-		check("gitignore", "ok", "local state is ignored")
+	if raw, err := os.ReadFile(filepath.Join(root, ".gitignore")); err == nil && strings.Contains(strings.ReplaceAll(string(raw), "\r\n", "\n"), harness.GitignoreBlock()) {
+		check("gitignore", "ok", "local state is ignored; wiki.md and index.md can be committed")
 	} else {
 		check("gitignore", "warn", "missing the BrainHydra guard; run `brainhydra doctor --fix`")
+	}
+	for _, name := range []string{bank.WikiFile, bank.IndexFile} {
+		if gitIgnores(root, name) {
+			check("tracked: "+name, "warn", "git ignores this file, so it will not be committed; remove the rule that ignores it")
+		}
 	}
 
 	for _, name := range bank.Files {
@@ -265,4 +258,13 @@ func mcpCommand(path string) (string, bool) {
 	}
 	server, ok := config.Servers["brainhydra"]
 	return server.Command, ok && server.Command != ""
+}
+
+// gitIgnores reports whether git ignores a project path. It is false outside a
+// repository or when git is missing, because there is then nothing to commit.
+func gitIgnores(root, rel string) bool {
+	if _, err := os.Stat(filepath.Join(root, ".git")); err != nil {
+		return false
+	}
+	return exec.Command("git", "-C", root, "check-ignore", "-q", "--", rel).Run() == nil
 }

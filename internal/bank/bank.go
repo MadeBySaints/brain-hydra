@@ -1,5 +1,5 @@
-// Package bank owns BrainHydra's memory bank: the three Markdown files a project
-// keeps at its root.
+// Package bank owns BrainHydra's memory bank: the project's AGENTS.md plus the
+// generated wiki.md and index.md, which live in the hidden .brainhydra folder.
 package bank
 
 import (
@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -15,14 +16,21 @@ import (
 )
 
 const (
+	// Dir is the hidden folder that holds everything BrainHydra writes except
+	// AGENTS.md and the local integration configs.
+	Dir = ".brainhydra"
+
+	// AgentsFile is the project's agent-facing entry file, relative to the root.
 	AgentsFile = "AGENTS.md"
-	WikiFile   = "wiki.md"
-	IndexFile  = "index.md"
+	// WikiFile and IndexFile are slash-separated paths relative to the project
+	// root. filepath.Join accepts them on every platform.
+	WikiFile  = Dir + "/wiki.md"
+	IndexFile = Dir + "/index.md"
 
 	// JournalFile holds every session digest. It lives in the project's local
-	// .brainhydra directory, which is gitignored, so wiki.md can stay short.
+	// .brainhydra directory (local, not committed), so wiki.md can stay short.
 	JournalFile = "journal.md"
-	JournalRel  = ".brainhydra/journal.md"
+	JournalRel  = Dir + "/journal.md"
 
 	StartMarker = "<!-- brainhydra:start -->"
 	EndMarker   = "<!-- brainhydra:end -->"
@@ -33,11 +41,28 @@ const (
 
 // JournalPath is the local digest journal for a project.
 func JournalPath(root string) string {
-	return filepath.Join(root, ".brainhydra", JournalFile)
+	return filepath.Join(root, Dir, JournalFile)
 }
 
 // Files is the order the memory bank is presented in.
 var Files = []string{AgentsFile, WikiFile, IndexFile}
+
+// Canonical maps a memory file name to its path relative to the project root.
+// The short names "wiki.md" and "index.md" are accepted for callers (the
+// dashboard) that label files by their base name. It reports false for any
+// other name.
+func Canonical(name string) (string, bool) {
+	name = strings.ReplaceAll(strings.TrimSpace(name), "\\", "/")
+	for _, candidate := range Files {
+		if name == candidate || (candidate != AgentsFile && name == path.Base(candidate)) {
+			return candidate, true
+		}
+	}
+	return "", false
+}
+
+// ShortName is the file's base name, used for conflict copies and labels.
+func ShortName(name string) string { return path.Base(filepath.ToSlash(name)) }
 
 var ErrNotDirectory = errors.New("project folder does not exist")
 
@@ -67,6 +92,17 @@ func Name(root string) string {
 	return base
 }
 
+// GeneratedHeading is the one-line heading Ensure gives a memory file it
+// creates. A cleanup that finds only this heading outside the managed block
+// knows the file held nothing of the user's.
+func GeneratedHeading(root, name string) string {
+	heading := "# " + Name(root)
+	if name != AgentsFile {
+		heading += " " + strings.TrimSuffix(ShortName(name), ".md")
+	}
+	return heading
+}
+
 // Ensure creates any missing memory bank file with a heading only. The
 // generated section is added by SetBlock.
 func Ensure(root string) ([]string, error) {
@@ -78,11 +114,7 @@ func Ensure(root string) ([]string, error) {
 		} else if !os.IsNotExist(err) {
 			return created, err
 		}
-		heading := "# " + Name(root)
-		if name != AgentsFile {
-			heading += " " + strings.TrimSuffix(name, ".md")
-		}
-		if err := fsutil.WriteString(path, heading+"\n"); err != nil {
+		if err := fsutil.WriteString(path, GeneratedHeading(root, name)+"\n"); err != nil {
 			return created, err
 		}
 		created = append(created, name)

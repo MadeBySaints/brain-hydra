@@ -95,6 +95,11 @@ func MatchCommitInfo(start, end time.Time, files []string, commits []Commit) *Co
 			continue
 		}
 		for _, file := range commit.Files {
+			// BrainHydra's own memory files change on every sync; a commit that
+			// merely carries them did not land the session's work.
+			if strings.HasPrefix(file, ".brainhydra/") {
+				continue
+			}
 			if want[file] {
 				return commit
 			}

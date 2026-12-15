@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"brainhydra/internal/bank"
-	"brainhydra/internal/harness"
 	"brainhydra/internal/render"
 	"brainhydra/internal/state"
 	"brainhydra/internal/transcripts"
@@ -62,8 +61,8 @@ func TestHandoffIsPinnedAndInjectedAtSessionStart(t *testing.T) {
 		t.Fatal("a non-https card link was accepted")
 	}
 	agents := read(t, filepath.Join(root, bank.AgentsFile))
-	if !strings.Contains(agents, "Where we left off") {
-		t.Fatalf("handoff is not in the committed agent block:\n%s", agents)
+	if strings.Contains(agents, "Where we left off") || strings.Contains(agents, "Run the Windows installer") {
+		t.Fatalf("the handoff must stay out of the committed agent block:\n%s", agents)
 	}
 	out, err := HandleHook(root, HookInput{HookEventName: "SessionStart"})
 	if err != nil {
@@ -192,7 +191,7 @@ func TestSyncDoesNotTreatCRLFAsAnExternalEdit(t *testing.T) {
 	}
 }
 
-func TestDoctorReportsMissingInstructionTargets(t *testing.T) {
+func TestDoctorReportsAMissingMemoryFileAndFixKeepsTheLayout(t *testing.T) {
 	root := demoProject(t)
 	exe, err := os.Executable()
 	if err != nil {
@@ -201,67 +200,69 @@ func TestDoctorReportsMissingInstructionTargets(t *testing.T) {
 	if _, err := Install(root, exe); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Remove(filepath.Join(root, "CLAUDE.md")); err != nil {
+	if err := os.Remove(filepath.Join(root, filepath.FromSlash(bank.WikiFile))); err != nil {
 		t.Fatal(err)
 	}
 	report, err := Doctor(root, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	found := false
+	failed := false
 	for _, check := range report.Checks {
-		if check.Name == "instruction targets" && check.Status == "warn" {
-			found = true
+		if check.Name == bank.WikiFile && check.Status == "fail" {
+			failed = true
+		}
+		if strings.Contains(check.Name, "instruction target") {
+			t.Fatalf("doctor still reports a removed target: %+v", check)
 		}
 	}
-	if !found {
-		t.Fatalf("a missing target was not reported: %+v", report.Checks)
+	if !failed {
+		t.Fatalf("a missing wiki was not reported: %+v", report.Checks)
 	}
 	if _, err := Doctor(root, true); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(root, "CLAUDE.md")); err != nil {
-		t.Fatalf("doctor --fix did not restore the target: %v", err)
+	for _, stray := range []string{"CLAUDE.md", "GEMINI.md", filepath.Join(".github", "copilot-instructions.md"), "wiki.md", "index.md"} {
+		if _, err := os.Stat(filepath.Join(root, stray)); err == nil {
+			t.Fatalf("doctor --fix created %s", stray)
+		}
 	}
 }
 
-func TestDoctorDetectsAnEmptyInstructionBlock(t *testing.T) {
-	root := demoProject(t)
-	exe, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
+func TestDoctorWarnsWhenGitIgnoresAMemoryFile(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
 	}
+	root := demoProject(t)
+	if out, err := exec.Command("git", "-C", root, "init", "-q").CombinedOutput(); err != nil {
+		t.Skipf("git init failed: %v %s", err, out)
+	}
+	exe, _ := os.Executable()
 	if _, err := Install(root, exe); err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(root, "CLAUDE.md")
-	text := read(t, path)
-	start := strings.Index(text, bank.StartMarker)
-	end := strings.Index(text, bank.EndMarker)
-	if start < 0 || end < start {
-		t.Fatalf("target has no block:\n%s", text)
-	}
-	if err := os.WriteFile(path, []byte(text[:start]+bank.StartMarker+"\n<!-- intentionally empty -->\n"+bank.EndMarker+text[end+len(bank.EndMarker):]), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	report, err := Doctor(root, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	warned := false
-	for _, check := range report.Checks {
-		if check.Name == "instruction targets" && check.Status == "warn" {
-			warned = true
+	healthy := func() bool {
+		report, err := Doctor(root, false)
+		if err != nil {
+			t.Fatal(err)
 		}
+		for _, check := range report.Checks {
+			if strings.HasPrefix(check.Name, "tracked:") {
+				return false
+			}
+		}
+		return true
 	}
-	if !warned {
-		t.Fatalf("an empty target was reported healthy: %+v", report.Checks)
+	if !healthy() {
+		t.Fatal("doctor warned about the managed layout")
 	}
-	if _, err := Doctor(root, true); err != nil {
+	// A rule the user wrote after BrainHydra's block ignores the whole folder again.
+	path := filepath.Join(root, ".gitignore")
+	if err := os.WriteFile(path, []byte(read(t, path)+"\n.brainhydra\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if missing := harness.MissingInstructionTargets(root); len(missing) != 0 {
-		t.Fatalf("--fix did not restore the target: %v", missing)
+	if healthy() {
+		t.Fatal("doctor did not warn that .brainhydra/wiki.md is ignored")
 	}
 }
 

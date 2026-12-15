@@ -333,12 +333,10 @@ func manifest(root string) string {
 	return ""
 }
 
+// memoryFile reports a file BrainHydra itself generates or maintains, which
+// must not show up as the user's recent work.
 func memoryFile(rel string) bool {
-	switch rel {
-	case "AGENTS.md", "wiki.md", "index.md":
-		return true
-	}
-	return false
+	return rel == "AGENTS.md" || strings.HasPrefix(rel, ".brainhydra/")
 }
 
 func changed(root string, files []File) []File {

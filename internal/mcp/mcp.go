@@ -143,7 +143,7 @@ func tools() []tool {
 		},
 		{
 			Name:        "remember",
-			Description: "Record a durable decision, fact or gotcha in wiki.md. Use one sentence.",
+			Description: "Record a durable decision, fact or gotcha in .brainhydra/wiki.md. Use one sentence.",
 			InputSchema: schema(map[string]any{
 				"note": map[string]any{"type": "string", "description": "The decision or fact to keep"},
 			}, "note"),
@@ -167,7 +167,7 @@ func tools() []tool {
 		},
 		{
 			Name:        "sync",
-			Description: "Read new saved sessions and refresh wiki.md, index.md and AGENTS.md now.",
+			Description: "Read new saved sessions and refresh .brainhydra/wiki.md, .brainhydra/index.md and AGENTS.md now.",
 			InputSchema: schema(map[string]any{}),
 		},
 	}
@@ -227,7 +227,7 @@ func call(root string, raw json.RawMessage) (any, *rpcError) {
 			return text("BrainHydra could not record that: " + err.Error()), nil
 		}
 		if !added {
-			return text("That note is already in wiki.md."), nil
+			return text("That note is already in .brainhydra/wiki.md."), nil
 		}
 		return text(fmt.Sprintf("Recorded in %s (%d sessions, %d notes).", filepath.Join(root, bank.WikiFile), result.Sessions, result.Notes)), nil
 	case "search":

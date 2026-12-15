@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"brainhydra/internal/bank"
 	"brainhydra/internal/state"
 	"brainhydra/internal/transcripts"
 )
@@ -34,13 +35,13 @@ func TestPromptForConflictNamesTheCopyAndLiveFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if resolution.Target != "wiki.md" {
+	if resolution.Target != bank.WikiFile {
 		t.Fatalf("target = %q", resolution.Target)
 	}
 	for _, want := range []string{
 		root,
 		".brainhydra/conflicts/" + name,
-		"Live file: wiki.md",
+		"Live file: " + bank.WikiFile,
 		"outside the brainhydra markers",
 		"brainhydra conflicts --dismiss",
 		"# old note",

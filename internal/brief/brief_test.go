@@ -110,7 +110,7 @@ func TestContextStartsWithTheHandoffAndStaysInsideTheBudget(t *testing.T) {
 	if handoffAt < 0 {
 		t.Fatalf("context has no handoff:\n%s", out)
 	}
-	if wikiAt := strings.Index(out, "--- wiki.md ---"); wikiAt >= 0 && handoffAt > wikiAt {
+	if wikiAt := strings.Index(out, "--- "+bank.WikiFile+" ---"); wikiAt >= 0 && handoffAt > wikiAt {
 		t.Fatalf("handoff is not before the wiki:\n%s", out)
 	}
 	if !strings.Contains(out, "Run the Windows installer") {

@@ -27,7 +27,7 @@ func Conflicts(root string) ([]Conflict, error) {
 	if err != nil {
 		return nil, err
 	}
-	dir := filepath.Join(resolved, ".brainhydra", "conflicts")
+	dir := filepath.Join(resolved, bank.Dir, "conflicts")
 	entries, err := os.ReadDir(dir)
 	if os.IsNotExist(err) {
 		return nil, nil
@@ -132,8 +132,22 @@ var conflictTimestamp = regexp.MustCompile(`^(.*)\.\d{8}-\d{6}(?:\.\d+)?\.md$`)
 var shellSafeConflictName = regexp.MustCompile(`^[A-Za-z0-9.][A-Za-z0-9._-]*$`)
 
 // conflictTarget recovers the managed file a copy came from. The state's
-// conflict sentence is authoritative; a copy with no sentence falls back to its\n// timestamped bank file name.
+// conflict sentence is authoritative; a copy with no sentence falls back to its
+// timestamped bank file name.
 func conflictTarget(root, name string) string {
+	return canonicalTarget(rawConflictTarget(root, name))
+}
+
+// canonicalTarget maps a recorded name ("wiki.md") to the memory file's path
+// relative to the project root; anything else is returned unchanged.
+func canonicalTarget(target string) string {
+	if rel, ok := bank.Canonical(target); ok {
+		return rel
+	}
+	return target
+}
+
+func rawConflictTarget(root, name string) string {
 	if st, err := state.Load(root); err == nil {
 		for _, message := range st.Diagnostics.Conflicts {
 			if !strings.HasSuffix(message, name) {
@@ -165,7 +179,7 @@ func safeConflictTarget(target string) bool {
 }
 
 func buildConflictPrompt(root string, conflict Conflict, target string) string {
-	copyRel := filepath.ToSlash(filepath.Join(".brainhydra", "conflicts", conflict.Name))
+	copyRel := filepath.ToSlash(filepath.Join(bank.Dir, "conflicts", conflict.Name))
 	var prompt strings.Builder
 	prompt.WriteString("Resolve a BrainHydra managed-block conflict in this project.\n\n")
 	fmt.Fprintf(&prompt, "Project root: %s\n", root)
@@ -228,14 +242,14 @@ func conflictPath(root, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(resolved, ".brainhydra", "conflicts", name), nil
+	return filepath.Join(resolved, bank.Dir, "conflicts", name), nil
 }
 
 // preservedBlockExists tells whether a conflict recorded in diagnostics still
 // has its file. A dismissed block must stop being reported before the next sync
 // rewrites the diagnostics.
 func preservedBlockExists(root, message string) bool {
-	const marker = ".brainhydra/conflicts/"
+	const marker = bank.Dir + "/conflicts/"
 	index := strings.Index(message, marker)
 	if index < 0 {
 		return true

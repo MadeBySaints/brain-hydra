@@ -47,7 +47,7 @@ func TestSyncWritesTheMemoryBank(t *testing.T) {
 		t.Fatalf("created %v", result.Created)
 	}
 	agents := read(t, filepath.Join(root, bank.AgentsFile))
-	if !strings.Contains(agents, bank.StartMarker) || !strings.Contains(agents, "wiki.md") {
+	if !strings.Contains(agents, bank.StartMarker) || !strings.Contains(agents, ".brainhydra/wiki.md") {
 		t.Fatalf("AGENTS.md missing the prompt:\n%s", agents)
 	}
 	wiki := read(t, filepath.Join(root, bank.WikiFile))
@@ -99,7 +99,7 @@ func TestPromptIsInjectedAtSessionStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out, "additionalContext") || !strings.Contains(out, "wiki.md") || !strings.Contains(out, "journal.md") {
+	if !strings.Contains(out, "additionalContext") || !strings.Contains(out, "wiki.md") || !strings.Contains(out, ".brainhydra") || !strings.Contains(out, "journal.md") {
 		t.Fatalf("session start output = %s", out)
 	}
 	quiet, err := HandleHook(root, HookInput{HookEventName: "Stop"})
@@ -131,15 +131,12 @@ func TestInstallRegistersBothHarnesses(t *testing.T) {
 		t.Fatal("Freebuff MCP config was not written")
 	}
 	gitignore := read(t, filepath.Join(root, ".gitignore"))
-	if !strings.Contains(gitignore, "/.brainhydra/") {
+	if !strings.Contains(gitignore, "/.brainhydra/*") || !strings.Contains(gitignore, "!/.brainhydra/wiki.md") {
 		t.Fatalf(".gitignore = %q", gitignore)
 	}
-	if len(result.Targets) != 3 {
-		t.Fatalf("instruction targets = %v", result.Targets)
-	}
-	for _, target := range []string{"CLAUDE.md", "GEMINI.md", ".github/copilot-instructions.md"} {
-		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(target))); err != nil {
-			t.Fatalf("%s was not installed: %v", target, err)
+	for _, target := range []string{"CLAUDE.md", "GEMINI.md", ".github/copilot-instructions.md", "wiki.md", "index.md"} {
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(target))); err == nil {
+			t.Fatalf("%s must not be created", target)
 		}
 	}
 }

@@ -59,7 +59,7 @@ func TestMCPInitializeListAndRemember(t *testing.T) {
 	if !strings.Contains(lines[3], "wiki.md") || !strings.Contains(lines[3], "index.md") {
 		t.Fatalf("context reply = %s", lines[3])
 	}
-	raw, err := os.ReadFile(filepath.Join(root, "wiki.md"))
+	raw, err := os.ReadFile(filepath.Join(root, bank.WikiFile))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +89,10 @@ func TestSearchCapsFileHits(t *testing.T) {
 	for i := 0; i < 60; i++ {
 		wiki.WriteString("needle line\n")
 	}
-	if err := os.WriteFile(filepath.Join(root, "wiki.md"), []byte(wiki.String()), 0o644); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, bank.Dir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, bank.WikiFile), []byte(wiki.String()), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if hits := strings.Count(brief.Search(root, "needle", 8), "wiki.md:"); hits != 12 {

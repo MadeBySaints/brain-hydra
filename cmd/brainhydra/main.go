@@ -1,4 +1,5 @@
-// Command brainhydra keeps a project's memory in AGENTS.md, wiki.md and index.md.
+// Command brainhydra keeps a project's memory in AGENTS.md, .brainhydra/wiki.md and
+// .brainhydra/index.md.
 package main
 
 import (
@@ -101,15 +102,15 @@ func main() {
 func usage() {
 	fmt.Print(`BrainHydra keeps a project's memory in three files it maintains itself:
 
-  AGENTS.md  project instructions plus the session prompt
-  wiki.md    decisions and the last few sessions
-  index.md   code map, entry points and recent sessions
+  AGENTS.md              project instructions plus a short pointer to the memory
+  .brainhydra/wiki.md    decisions and the last few sessions
+  .brainhydra/index.md   code map, entry points and recent sessions
 
 Usage:
   brainhydra init [--project DIR]            create the files, hooks and MCP entry
   brainhydra status [--project DIR] [--json] show what is installed
   brainhydra sync [--project DIR] [--quiet]  refresh the memory files now
-  brainhydra remember "text" [--project DIR] record a decision in wiki.md
+  brainhydra remember "text" [--project DIR] record a decision in .brainhydra/wiki.md
   brainhydra note "text"                     one-line shortcut for remember
   brainhydra handoff --summary "..."          record where this session stopped
   brainhydra forget --note "..."              remove a note (or --session ID --source NAME)
@@ -190,16 +191,13 @@ func cmdInit(args []string) {
 		return
 	}
 	fmt.Printf("Project: %s\n", root)
-	fmt.Printf("Memory:  AGENTS.md, wiki.md, index.md\n")
+	fmt.Printf("Memory:  AGENTS.md, .brainhydra/wiki.md, .brainhydra/index.md\n")
 	fmt.Printf("Claude Code hooks: %s\n", onOff(result.ClaudeHooks))
 	fmt.Printf("Claude MCP:        %s (.mcp.json)\n", onOff(result.ClaudeMCP))
 	if result.ClaudeMCP {
 		fmt.Println("Approve BrainHydra once in Claude Code with /mcp.")
 	}
 	fmt.Printf("Freebuff MCP:      %s (.agents/mcp.json)\n", onOff(result.FreebuffMCP))
-	if len(result.Targets) > 0 {
-		fmt.Printf("Instruction files: %s\n", strings.Join(result.Targets, ", "))
-	}
 	if result.Skipped {
 		fmt.Println("Sync skipped: another BrainHydra process is already writing this project.")
 	} else {
@@ -957,7 +955,7 @@ func cmdStatus(args []string) {
 		return
 	}
 	fmt.Println("Project:   ", status.Root)
-	fmt.Printf("Memory:     AGENTS.md %s · wiki.md %s · index.md %s\n",
+	fmt.Printf("Memory:     AGENTS.md %s · .brainhydra/wiki.md %s · .brainhydra/index.md %s\n",
 		present(status.Agents), present(status.Wiki), present(status.Index))
 	fmt.Printf("Sessions:   %d\nNotes:      %d\n", status.Sessions, status.Notes)
 	if status.Handoff != "" {

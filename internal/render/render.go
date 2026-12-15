@@ -35,7 +35,8 @@ const (
 	maxWikiSessions = 5
 )
 
-// Docs is the generated body of every file BrainHydra owns. The journal is written
+// Docs is the generated body of every file BrainHydra owns. Wiki and Index go to
+// .brainhydra/wiki.md and .brainhydra/index.md (committed); the journal is written
 // to .brainhydra/journal.md, which is local and gitignored.
 type Docs struct {
 	Agent   string
@@ -85,12 +86,13 @@ func ShimPath(root string) string {
 func PortablePrompt() string {
 	body, err := execute("portable", portableData{Command: "brainhydra"})
 	if err != nil {
-		return "BrainHydra keeps this project's memory in wiki.md and index.md. Read both before planning."
+		return "Before planning, read " + bank.WikiFile + " then " + bank.IndexFile + "."
 	}
 	return strings.TrimRight(body, "\n")
 }
 
-// AgentBlock is the managed section placed in AGENTS.md.
+// AgentBlock is the managed section placed in AGENTS.md. It stays small: the
+// handoff and decisions live in .brainhydra/wiki.md, which the block points at.
 func AgentBlock() string {
 	body, err := execute("agent", agentData{
 		Start:  bank.StartMarker,
@@ -183,10 +185,9 @@ func BankWithOptions(root string, st *state.State, snap project.Snapshot, now ti
 	docs := Docs{}
 	var err error
 	if docs.Agent, err = execute("agent", agentData{
-		Start:   bank.StartMarker,
-		End:     bank.EndMarker,
-		Prompt:  PortablePrompt(),
-		Handoff: HandoffBlock(st.LatestHandoff()),
+		Start:  bank.StartMarker,
+		End:    bank.EndMarker,
+		Prompt: PortablePrompt(),
 	}); err != nil {
 		return Docs{}, err
 	}
@@ -242,10 +243,9 @@ func execute(name string, data any) (string, error) {
 }
 
 type agentData struct {
-	Start   string
-	End     string
-	Prompt  string
-	Handoff string
+	Start  string
+	End    string
+	Prompt string
 }
 
 type portableData struct {

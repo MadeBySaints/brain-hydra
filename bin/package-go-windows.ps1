@@ -24,6 +24,10 @@ else {
   $candidate = Join-Path (& $go env GOPATH) 'bin/rsrc.exe'
   if (Test-Path $candidate) { $rsrc = $candidate }
 }
+if (!$rsrc -and $env:CI) {
+  # A release build must carry the icon; only a local build may go without.
+  throw 'rsrc not found in CI (go install github.com/akavel/rsrc@latest).'
+}
 if (!$rsrc) {
   Write-Warning 'rsrc not found (go install github.com/akavel/rsrc@latest); building without the embedded BrainHydra icon.'
 }

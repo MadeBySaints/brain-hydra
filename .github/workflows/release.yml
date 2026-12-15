@@ -1,0 +1,176 @@
+name: Release
+
+# Pushing a tag v* (or running this by hand against an existing tag) builds the
+# unsigned Windows installer plus the macOS and Linux archives and creates a
+# DRAFT release. It never publishes: review the draft and publish it yourself.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build (for example v2.0.0)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  windows:
+    name: Windows installer
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          persist-credentials: false
+
+      - name: Check the tag matches the source version
+        shell: bash
+        run: |
+          version="$(sed -n 's/^const Version = "\(.*\)"/\1/p' internal/version/version.go)"
+          if [ -z "$version" ] || [ "$TAG" != "v$version" ]; then
+            echo "Tag $TAG does not match internal/version/version.go ($version)" >&2
+            exit 1
+          fi
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Test
+        run: go test ./...
+
+      - name: Install rsrc
+        run: go install github.com/akavel/rsrc@latest
+
+      # Inno Setup 6 is preinstalled on GitHub's windows runners; install it
+      # only if a future image drops it.
+      - name: Ensure Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc) -and !(Get-Command ISCC.exe -ErrorAction SilentlyContinue)) {
+            choco install innosetup --no-progress -y
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup install failed' }
+          }
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $env:PATH = "$(go env GOPATH)\bin;$env:PATH"
+          ./bin/package-go-windows.ps1
+
+      - name: Collect installer
+        shell: bash
+        run: |
+          mkdir -p dist
+          version="${TAG#v}"
+          cp "build/installer/BrainHydra-Setup-${version}.exe" dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: brainhydra-windows
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  unix:
+    name: macOS and Linux archives
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          persist-credentials: false
+
+      - name: Check the tag matches the source version
+        run: |
+          version="$(sed -n 's/^const Version = "\(.*\)"/\1/p' internal/version/version.go)"
+          if [ -z "$version" ] || [ "$TAG" != "v$version" ]; then
+            echo "Tag $TAG does not match internal/version/version.go ($version)" >&2
+            exit 1
+          fi
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build archives
+        run: sh bin/build-releases.sh
+
+      - name: Collect archives
+        run: |
+          mkdir -p dist
+          cp build/releases/*/*.tar.gz dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: brainhydra-unix
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Draft release
+    needs: [windows, unix]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: brainhydra-*
+          path: dist
+          merge-multiple: true
+
+      - name: Write checksums
+        run: |
+          cd dist
+          sha256sum BrainHydra-Setup-*.exe brainhydra_*.tar.gz > SHA256SUMS.txt
+          ls -l
+          cat SHA256SUMS.txt
+
+      # Always a draft. Replaces an earlier draft for the same tag on re-runs;
+      # refuses to touch a release that is already published.
+      - name: Create draft release
+        run: |
+          repo="${GITHUB_REPOSITORY}"
+          if gh release view "$TAG" --repo "$repo" --json isDraft --jq .isDraft 2>/dev/null | grep -q true; then
+            gh release delete "$TAG" --repo "$repo" --yes
+          elif gh release view "$TAG" --repo "$repo" >/dev/null 2>&1; then
+            echo "Release $TAG is already published; not touching it." >&2
+            exit 1
+          fi
+          notes="release-notes/${TAG}.md"
+          if [ ! -f "$notes" ]; then
+            echo "No $notes committed; using generic notes."
+            notes="$RUNNER_TEMP/notes.md"
+            cat > "$notes" <<'NOTES'
+          BrainHydra gives AI coding agents a durable memory for each project.
+
+          The Windows installer and all binaries are unsigned and not notarized. Windows SmartScreen may warn on first run: choose More info, then Run anyway. Verify downloads against SHA256SUMS.txt.
+          NOTES
+          fi
+          gh release create "$TAG" dist/* --repo "$repo" --draft --verify-tag --title "BrainHydra ${TAG#v}" --notes-file "$notes"

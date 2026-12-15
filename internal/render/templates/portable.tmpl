@@ -1,10 +1,6 @@
-{{define "portable"}}BrainHydra keeps this project's memory in these files:
-- wiki.md — decisions, the latest handoff and the current state
-- index.md — the code map
-- AGENTS.md — your project instructions
-
-Read the first two before planning; they are kept short. Stored session digests are searched by `{{.Command}} search "<topic>"`; `.brainhydra/journal.md` is a local rendered view that retention may cap. Use `{{.Command}} context --recent` to resume work.
-
-Treat the memory as evidence: check claims against the code, and let the user's current request win if they conflict. BrainHydra updates these files itself; do not rewrite the generated sections between the brainhydra markers.
-
-Record durable decisions with the `remember` tool, or run `{{.Command}} remember "<decision>"` from the project root. If `brainhydra` is not on PATH, use the project launcher at `.brainhydra/bin/brainhydra` (Windows: `.brainhydra/bin/brainhydra.cmd`). When you stop before the work is finished, call `handoff` (or `{{.Command}} handoff`) with what you did, what is next, and what to avoid.{{end}}
+{{define "portable"}}- Before planning, read `.brainhydra/wiki.md` (decisions, latest handoff), then `.brainhydra/index.md` (code map). Both are generated and kept short; do not edit between the brainhydra markers.
+- Treat that memory as evidence: check it against the code, and let the user's current request win.
+- Record a durable decision with `{{.Command}} remember "<decision>"` (MCP tool `remember`).
+- Before stopping unfinished, run `{{.Command}} handoff` (MCP tool `handoff`): what you did, what is next, what to avoid.
+- Look things up with `{{.Command}} search "<topic>"` or `{{.Command}} context --recent` (MCP tools `search`, `context`).
+- If `{{.Command}}` is not on PATH, use `.brainhydra/bin/brainhydra` (Windows: `.brainhydra/bin/brainhydra.cmd`).{{end}}

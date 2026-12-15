@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"brainhydra/internal/bank"
 	"brainhydra/internal/fsutil"
 	"brainhydra/internal/state"
 	"brainhydra/internal/transcripts"
@@ -78,7 +79,7 @@ func TestExportImportRoundTrip(t *testing.T) {
 	if len(targetState.Sessions) != 1 || targetState.Sessions[0].ID != "archived-session" {
 		t.Fatalf("target sessions = %+v", targetState.Sessions)
 	}
-	wiki := read(t, target+"/wiki.md")
+	wiki := read(t, target+"/"+bank.WikiFile)
 	if !strings.Contains(wiki, "The archive is additive") || !strings.Contains(wiki, "Export the memory") {
 		t.Fatalf("target memory was not refreshed:\n%s", wiki)
 	}

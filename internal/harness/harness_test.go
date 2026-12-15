@@ -148,7 +148,7 @@ func TestEnsureGitignoreKeepsUserRules(t *testing.T) {
 	}
 	raw, _ := os.ReadFile(path)
 	text := string(raw)
-	if !contains(text, "node_modules/") || !contains(text, "/.brainhydra/") || !contains(text, ".claude/settings.local.json") || !contains(text, "/.mcp.json") || !contains(text, "/.agents/mcp.json") {
+	if !contains(text, "node_modules/") || !contains(text, "/.brainhydra/*") || !contains(text, "!/.brainhydra/wiki.md") || !contains(text, "!/.brainhydra/index.md") || !contains(text, ".claude/settings.local.json") || !contains(text, "/.mcp.json") || !contains(text, "/.agents/mcp.json") {
 		t.Fatalf("gitignore = %q", text)
 	}
 	changed, err := EnsureGitignore(root)

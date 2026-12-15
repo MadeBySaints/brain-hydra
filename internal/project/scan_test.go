@@ -95,3 +95,29 @@ func TestScanUsesGitIgnoreWithoutFloodingTheMap(t *testing.T) {
 		t.Fatalf("commits = %+v", snap.Commits)
 	}
 }
+
+func TestScanIgnoresBrainHydraFolderAndMemoryFilesInRecentWork(t *testing.T) {
+	root := t.TempDir()
+	writeProjectFile(t, root, "main.go", "package main\n")
+	writeProjectFile(t, root, "AGENTS.md", "# demo\n")
+	writeProjectFile(t, root, ".brainhydra/wiki.md", "# demo wiki\n")
+	writeProjectFile(t, root, ".brainhydra/index.md", "# demo index\n")
+	// A user's own wiki.md in the root is project content, not BrainHydra's.
+	writeProjectFile(t, root, "wiki.md", "# team wiki\n")
+	snap, err := Scan(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var recent []string
+	for _, file := range snap.Files {
+		if strings.HasPrefix(file.Rel, ".brainhydra/") {
+			t.Fatalf("the memory folder reached the map: %s", file.Rel)
+		}
+	}
+	for _, file := range snap.Changed {
+		recent = append(recent, file.Rel)
+		if file.Rel == "AGENTS.md" || strings.HasPrefix(file.Rel, ".brainhydra/") {
+			t.Fatalf("a generated file is listed as recent work: %v", recent)
+		}
+	}
+}

@@ -1,5 +1,6 @@
-// Package harness installs BrainHydra's agent integrations: Claude Code lifecycle
-// hooks and the Freebuff MCP registration.
+// Package harness installs BrainHydra's agent integrations (Claude Code
+// lifecycle hooks, the MCP registrations, the managed .gitignore block) and
+// declares every project file BrainHydra may write; see Footprint.
 package harness
 
 import (
@@ -9,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"brainhydra/internal/bank"
 	"brainhydra/internal/fsutil"
@@ -21,16 +21,26 @@ var claudeEvents = []string{"SessionStart", "UserPromptSubmit", "Stop", "PreComp
 // partial install instead of only saying the hooks are off.
 func ClaudeEvents() []string { return append([]string{}, claudeEvents...) }
 
+// Project-relative paths of the integration configs BrainHydra edits.
+const (
+	ClaudeSettingsRel = ".claude/settings.local.json"
+	ClaudeMCPRel      = ".mcp.json"
+	FreebuffMCPRel    = ".agents/mcp.json"
+
+	GitignoreStart = "# brainhydra:start"
+	GitignoreEnd   = "# brainhydra:end"
+)
+
 func claudeSettings(root string) string {
-	return filepath.Join(root, ".claude", "settings.local.json")
+	return filepath.Join(root, filepath.FromSlash(ClaudeSettingsRel))
 }
 
 func freebuffConfig(root string) string {
-	return filepath.Join(root, ".agents", "mcp.json")
+	return filepath.Join(root, filepath.FromSlash(FreebuffMCPRel))
 }
 
 func claudeMCPConfig(root string) string {
-	return filepath.Join(root, ".mcp.json")
+	return filepath.Join(root, filepath.FromSlash(ClaudeMCPRel))
 }
 
 // InstallClaude merges BrainHydra's hooks into .claude/settings.local.json, keeping
@@ -160,21 +170,37 @@ func installMCPServer(path, root, exe string) (bool, error) {
 	return true, fsutil.Write(path, append(out, '\n'))
 }
 
-// EnsureGitignore keeps BrainHydra's bookkeeping and local Claude settings out of
-// version control without touching the rest of the file.
+// GitignoreBlock is the managed .gitignore section. Everything BrainHydra keeps
+// in .brainhydra is local except the two memory files meant to be committed,
+// and the integration configs name this machine's executable and paths.
+func GitignoreBlock() string {
+	return strings.Join([]string{
+		GitignoreStart,
+		"/" + bank.Dir + "/*",
+		"!/" + bank.WikiFile,
+		"!/" + bank.IndexFile,
+		"/" + ClaudeSettingsRel,
+		"/" + ClaudeMCPRel,
+		"/" + FreebuffMCPRel,
+		GitignoreEnd,
+	}, "\n")
+}
+
+// EnsureGitignore keeps BrainHydra's local bookkeeping and integration configs
+// out of version control without touching the rest of the file.
 func EnsureGitignore(root string) (bool, error) {
 	path := filepath.Join(root, ".gitignore")
-	block := "# brainhydra:start\n/.brainhydra/\n.claude/settings.local.json\n/.mcp.json\n/.agents/mcp.json\n# brainhydra:end"
+	block := GitignoreBlock()
 	raw, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
 		return false, err
 	}
 	text := string(raw)
-	start := strings.Index(text, "# brainhydra:start")
-	end := strings.Index(text, "# brainhydra:end")
+	start := strings.Index(text, GitignoreStart)
+	end := strings.Index(text, GitignoreEnd)
 	var next string
 	if start >= 0 && end > start {
-		next = text[:start] + block + text[end+len("# brainhydra:end"):]
+		next = text[:start] + block + text[end+len(GitignoreEnd):]
 	} else if strings.TrimSpace(text) == "" {
 		next = block + "\n"
 	} else {
@@ -184,118 +210,6 @@ func EnsureGitignore(root string) (bool, error) {
 		return false, nil
 	}
 	return true, fsutil.WriteString(path, next)
-}
-
-// InstructionTarget is a project file another agent reads at startup.
-var instructionTargets = []struct {
-	Rel  string
-	Head string
-}{
-	{Rel: "CLAUDE.md"},
-	{Rel: "GEMINI.md"},
-	{Rel: ".github/copilot-instructions.md"},
-}
-
-// InstallInstructionTargets writes the portable memory prompt into the files
-// other agents read. It preserves every byte outside the brainhydra markers and is
-// idempotent. AGENTS.md is handled by the bank, not here.
-func InstallInstructionTargets(root, body string) ([]string, error) {
-	var changed []string
-	body = bank.MarkManaged("<!-- brainhydra:start -->\n" + strings.TrimSpace(body) + "\n<!-- brainhydra:end -->")
-	hashes := instructionBlockHashes(root)
-	hashesChanged := false
-	for _, target := range instructionTargets {
-		path := filepath.Join(root, filepath.FromSlash(target.Rel))
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			return changed, err
-		}
-		if target.Head != "" {
-			if _, err := os.Stat(path); os.IsNotExist(err) {
-				if err := fsutil.WriteString(path, target.Head); err != nil {
-					return changed, err
-				}
-			}
-		}
-		if raw, err := os.ReadFile(path); err == nil {
-			oldBlock, _, _, ok := bank.SelectBlockAny(string(raw), hashes[target.Rel])
-			if !ok {
-				oldBlock, ok = bank.ExtractBlock(string(raw))
-			}
-			// A target may already contain a marker pair that BrainHydra did not
-			// generate, or the hash file may have been deleted. Preserve that
-			// block before replacing it so a first install cannot discard prose.
-			if ok && hashes[target.Rel] != bank.Hash(oldBlock) {
-				if err := preserveBlock(root, target.Rel, oldBlock); err != nil {
-					return changed, err
-				}
-			}
-		}
-		didChange, err := bank.SetBlockExpectedAny(path, body, hashes[target.Rel])
-		if err != nil {
-			return changed, err
-		}
-		if didChange {
-			changed = append(changed, target.Rel)
-		}
-		if hashes[target.Rel] != bank.Hash(body) {
-			hashes[target.Rel] = bank.Hash(body)
-			hashesChanged = true
-		}
-	}
-	if hashesChanged {
-		if err := writeInstructionBlockHashes(root, hashes); err != nil {
-			return changed, err
-		}
-	}
-	return changed, nil
-}
-
-// MissingInstructionTargets names targets without a managed block. Doctor
-// reports them without silently recreating them.
-func MissingInstructionTargets(root string) []string {
-	var missing []string
-	for _, target := range instructionTargets {
-		raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(target.Rel)))
-		if err != nil {
-			missing = append(missing, target.Rel)
-			continue
-		}
-		if block, ok := bank.ExtractBlock(string(raw)); !ok || !bank.GeneratedBlock(block) {
-			missing = append(missing, target.Rel)
-		}
-	}
-	return missing
-}
-
-func instructionHashPath(root string) string {
-	return filepath.Join(root, ".brainhydra", "instruction-blocks.json")
-}
-
-func instructionBlockHashes(root string) map[string]string {
-	hashes := map[string]string{}
-	raw, err := os.ReadFile(instructionHashPath(root))
-	if err == nil {
-		_ = json.Unmarshal(raw, &hashes)
-	}
-	return hashes
-}
-
-func writeInstructionBlockHashes(root string, hashes map[string]string) error {
-	raw, err := json.MarshalIndent(hashes, "", "  ")
-	if err != nil {
-		return err
-	}
-	return fsutil.Write(instructionHashPath(root), append(raw, '\n'))
-}
-
-func preserveBlock(root, rel, block string) error {
-	dir := filepath.Join(root, ".brainhydra", "conflicts")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	safe := strings.NewReplacer("/", "_", "\\", "_", ":", "_").Replace(rel)
-	name := fmt.Sprintf("%s.%s.md", safe, time.Now().Format("20060102-150405.000000000"))
-	return fsutil.WriteString(filepath.Join(dir, name), strings.TrimSpace(block)+"\n")
 }
 
 // ClaudeHookInfo returns how many lifecycle events have a BrainHydra handler and the

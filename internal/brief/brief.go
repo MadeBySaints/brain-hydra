@@ -45,11 +45,11 @@ func Context(root, query string, maxBytes int) string {
 	if strings.TrimSpace(query) != "" {
 		sections = append(sections, section{name: "matches", body: Search(root, query, 6)})
 	}
-	sections = append(sections, section{name: "wiki.md", body: readTrimmed(filepath.Join(root, bank.WikiFile), 16000)})
+	sections = append(sections, section{name: bank.WikiFile, body: readTrimmed(filepath.Join(root, bank.WikiFile), 16000)})
 	if err == nil {
 		sections = append(sections, section{name: "recent", body: recentSessions(st, 3)})
 	}
-	sections = append(sections, section{name: "index.md", body: readTrimmed(filepath.Join(root, bank.IndexFile), 12000)})
+	sections = append(sections, section{name: bank.IndexFile, body: readTrimmed(filepath.Join(root, bank.IndexFile), 12000)})
 
 	var b strings.Builder
 	for _, s := range sections {

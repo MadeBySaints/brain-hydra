@@ -12,10 +12,30 @@ import (
 	"testing"
 	"time"
 
+	"brainhydra/internal/bank"
 	"brainhydra/internal/config"
 	"brainhydra/internal/engine"
 	"brainhydra/internal/fsutil"
 )
+
+func TestDashboardServesBrandImages(t *testing.T) {
+	t.Setenv("BRAINHYDRA_CONFIG_DIR", t.TempDir())
+	t.Setenv("BRAINHYDRA_NO_SPAWN", "1")
+	dashboard := New()
+	defer dashboard.Close()
+	server := httptest.NewServer(dashboard.Handler())
+	defer server.Close()
+	for _, asset := range []string{"/favicon.png", "/logo.png"} {
+		response, err := http.Get(server.URL + asset)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response.Body.Close()
+		if response.StatusCode != http.StatusOK || response.Header.Get("Content-Type") != "image/png" {
+			t.Fatalf("%s: status %d, content type %q", asset, response.StatusCode, response.Header.Get("Content-Type"))
+		}
+	}
+}
 
 func TestDashboardAttachesAndServesMemory(t *testing.T) {
 	t.Setenv("BRAINHYDRA_CONFIG_DIR", t.TempDir())
@@ -329,7 +349,7 @@ func TestDashboardReviewsPreservedBlocks(t *testing.T) {
 	}
 
 	prompt := getJSON(t, server.URL+"/api/conflicts?prompt="+url.QueryEscape(name))
-	if prompt["target"] != "wiki.md" || !strings.Contains(prompt["prompt"].(string), "preserved block") {
+	if prompt["target"] != bank.WikiFile || !strings.Contains(prompt["prompt"].(string), "preserved block") {
 		t.Fatalf("prompt = %v", prompt)
 	}
 	if rejected := getJSON(t, server.URL+"/api/conflicts?prompt="+url.QueryEscape("../wiki.md")); rejected["error"] == nil {
@@ -392,7 +412,7 @@ func TestSelectingAWatchedProjectDoesNotRewriteMemory(t *testing.T) {
 	if _, err := dashboard.Attach(root); err != nil {
 		t.Fatal(err)
 	}
-	indexPath := filepath.Join(root, "index.md")
+	indexPath := filepath.Join(root, bank.IndexFile)
 	before, err := os.ReadFile(indexPath)
 	if err != nil {
 		t.Fatal(err)

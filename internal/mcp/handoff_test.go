@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"brainhydra/internal/bank"
 )
 
 func TestMCPHandoffRecentSearchAndForget(t *testing.T) {
@@ -54,7 +56,7 @@ func TestMCPHandoffRecentSearchAndForget(t *testing.T) {
 	if !strings.Contains(replies[6], "Forgot 1 record") {
 		t.Fatalf("forget reply:\n%s", replies[6])
 	}
-	wiki, err := os.ReadFile(filepath.Join(root, "wiki.md"))
+	wiki, err := os.ReadFile(filepath.Join(root, bank.WikiFile))
 	if err != nil {
 		t.Fatal(err)
 	}

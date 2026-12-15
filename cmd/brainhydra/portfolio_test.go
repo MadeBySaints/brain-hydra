@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"brainhydra/internal/bank"
 	"brainhydra/internal/config"
 	"brainhydra/internal/engine"
 	"brainhydra/internal/portfolio"
@@ -23,7 +24,7 @@ func portfolioTestProject(t *testing.T, name, memory string) string {
 	}
 	// Add a line outside the managed block so the search has a unique marker
 	// without disturbing the generated memory.
-	file := filepath.Join(root, "wiki.md")
+	file := filepath.Join(root, bank.WikiFile)
 	f, err := os.OpenFile(file, os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		t.Fatal(err)

@@ -68,6 +68,9 @@ func TestSetBlockPreservesTextOutsideTheMarkers(t *testing.T) {
 func TestSetBlockReplacesOnlyTheManagedSection(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, bank.WikiFile)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	seed := "# Wiki\n\ntop text\n\n" + bank.StartMarker + "\nold\n" + bank.EndMarker + "\n\nbottom text\n"
 	if err := os.WriteFile(path, []byte(seed), 0o644); err != nil {
 		t.Fatal(err)
@@ -87,6 +90,9 @@ func TestSetBlockReplacesOnlyTheManagedSection(t *testing.T) {
 func TestSetBlockRefusesAnUnmatchedManagedMarker(t *testing.T) {
 	root := t.TempDir()
 	path := filepath.Join(root, bank.WikiFile)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	seed := "# Wiki\n\n" + bank.StartMarker + "\nold\n"
 	if err := os.WriteFile(path, []byte(seed), 0o644); err != nil {
 		t.Fatal(err)
@@ -95,11 +101,47 @@ func TestSetBlockRefusesAnUnmatchedManagedMarker(t *testing.T) {
 	if err == nil {
 		t.Fatal("an unmatched managed marker was appended to instead of refused")
 	}
-	if !strings.Contains(err.Error(), bank.WikiFile) {
+	if !strings.Contains(err.Error(), "wiki.md") {
 		t.Fatalf("the error does not name the malformed file: %v", err)
 	}
 	if text := read(t, path); text != seed {
 		t.Fatalf("a refused write changed the file:\n%s", text)
+	}
+}
+
+func TestMemoryFilesLiveInTheHiddenFolder(t *testing.T) {
+	root := t.TempDir()
+	created, err := bank.Ensure(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"AGENTS.md", ".brainhydra/wiki.md", ".brainhydra/index.md"}
+	if strings.Join(created, ",") != strings.Join(want, ",") {
+		t.Fatalf("created %v, want %v", created, want)
+	}
+	for _, stray := range []string{"wiki.md", "index.md"} {
+		if _, err := os.Stat(filepath.Join(root, stray)); err == nil {
+			t.Fatalf("%s was written to the project root", stray)
+		}
+	}
+	if text := read(t, filepath.Join(root, bank.WikiFile)); !strings.HasSuffix(strings.Split(text, "\n")[0], " wiki") {
+		t.Fatalf("wiki heading = %q", text)
+	}
+}
+
+func TestCanonicalAcceptsShortAndFullNames(t *testing.T) {
+	for in, want := range map[string]string{
+		"wiki.md": bank.WikiFile, ".brainhydra/wiki.md": bank.WikiFile, `.brainhydra\index.md`: bank.IndexFile,
+		"index.md": bank.IndexFile, "AGENTS.md": bank.AgentsFile,
+	} {
+		if got, ok := bank.Canonical(in); !ok || got != want {
+			t.Fatalf("Canonical(%q) = %q, %v; want %q", in, got, ok, want)
+		}
+	}
+	for _, in := range []string{"", "AGENTS.md/../x", "../wiki.md", "CLAUDE.md", "AGENTS.mdx"} {
+		if got, ok := bank.Canonical(in); ok {
+			t.Fatalf("Canonical(%q) = %q, want no match", in, got)
+		}
 	}
 }
 
