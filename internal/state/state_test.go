@@ -1,7 +1,6 @@
 package state
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,7 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"lore/internal/transcripts"
+	"brainhydra/internal/transcripts"
 )
 
 func TestMergeSessionsKeepsHistoryBeyondTheRenderedLimit(t *testing.T) {
@@ -39,54 +38,30 @@ func TestMergeSessionsKeepsHistoryBeyondTheRenderedLimit(t *testing.T) {
 	}
 }
 
-func TestLoadMigratesAnUnversionedFileAndKeepsABackup(t *testing.T) {
+func TestLoadRefusesAnUnversionedFile(t *testing.T) {
 	root := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(root, ".lore"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, ".brainhydra"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	// A state file from before the version field existed.
 	original := `{"notes":[{"at":"2026-11-01T10:00:00Z","text":"keep me"}],"sessions":[]}`
 	if err := os.WriteFile(Path(root), []byte(original), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	st, err := Load(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if st.Version != Version || len(st.Notes) != 1 || st.Notes[0].Text != "keep me" {
-		t.Fatalf("migrated state = %+v", st)
-	}
-	if st.Files == nil {
-		t.Fatal("migration left Files nil")
-	}
-	if err := st.Save(root); err != nil {
-		t.Fatal(err)
-	}
-	backup, err := os.ReadFile(Path(root) + ".bak")
-	if err != nil {
-		t.Fatalf("no backup was kept: %v", err)
-	}
-	if string(backup) != original {
-		t.Fatalf("backup = %q, want the original bytes", backup)
+	if _, err := Load(root); err == nil {
+		t.Fatal("Load accepted a file with no schema version")
 	}
 	raw, err := os.ReadFile(Path(root))
 	if err != nil {
 		t.Fatal(err)
 	}
-	var saved struct {
-		Version int `json:"version"`
-	}
-	if err := json.Unmarshal(raw, &saved); err != nil {
-		t.Fatal(err)
-	}
-	if saved.Version != Version {
-		t.Fatalf("saved version = %d, want %d", saved.Version, Version)
+	if string(raw) != original {
+		t.Fatal("the refused state file was rewritten")
 	}
 }
 
-func TestLoadRefusesAFileFromANewerLore(t *testing.T) {
+func TestLoadRefusesAFileFromANewerBrainHydra(t *testing.T) {
 	root := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(root, ".lore"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, ".brainhydra"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	newer := fmt.Sprintf(`{"version":%d,"notes":[]}`, Version+1)
@@ -144,7 +119,7 @@ func TestAddNoteRedactsCredentialsAndKeepsTextValid(t *testing.T) {
 	}
 }
 
-func TestRetentionValidationAndMigrationDefault(t *testing.T) {
+func TestRetentionValidation(t *testing.T) {
 	if err := (Retention{JournalSessions: 10, JournalBytes: 8192}).Validate(); err != nil {
 		t.Fatalf("a valid policy was refused: %v", err)
 	}
@@ -156,20 +131,6 @@ func TestRetentionValidationAndMigrationDefault(t *testing.T) {
 		if err := bad.Validate(); err == nil {
 			t.Fatalf("policy %+v was accepted", bad)
 		}
-	}
-	root := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(root, ".lore"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(Path(root), []byte(`{"version":2,"notes":[]}`), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	st, err := Load(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if st.Version != Version || st.Retention != (Retention{}) {
-		t.Fatalf("schema 2 migration = %+v", st)
 	}
 }
 

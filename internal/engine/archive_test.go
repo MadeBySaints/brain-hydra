@@ -7,9 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"lore/internal/fsutil"
-	"lore/internal/state"
-	"lore/internal/transcripts"
+	"brainhydra/internal/bank"
+	"brainhydra/internal/fsutil"
+	"brainhydra/internal/state"
+	"brainhydra/internal/transcripts"
 )
 
 func TestExportImportRoundTrip(t *testing.T) {
@@ -78,7 +79,7 @@ func TestExportImportRoundTrip(t *testing.T) {
 	if len(targetState.Sessions) != 1 || targetState.Sessions[0].ID != "archived-session" {
 		t.Fatalf("target sessions = %+v", targetState.Sessions)
 	}
-	wiki := read(t, target+"/wiki.md")
+	wiki := read(t, target+"/"+bank.WikiFile)
 	if !strings.Contains(wiki, "The archive is additive") || !strings.Contains(wiki, "Export the memory") {
 		t.Fatalf("target memory was not refreshed:\n%s", wiki)
 	}
@@ -95,12 +96,12 @@ func TestExportImportRoundTrip(t *testing.T) {
 
 func TestImportFailsWhenTheProjectIsLocked(t *testing.T) {
 	target := demoProject(t)
-	lock, err := fsutil.Acquire(filepath.Join(target, ".lore", "sync.lock"))
+	lock, err := fsutil.Acquire(filepath.Join(target, ".brainhydra", "sync.lock"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer lock.Release()
-	raw := []byte(`{"format":"lore-memory","version":1,"notes":[{"at":"2026-12-05T12:00:00Z","text":"locked note"}]}`)
+	raw := []byte(`{"format":"brainhydra-memory","version":1,"notes":[{"at":"2026-12-05T12:00:00Z","text":"locked note"}]}`)
 	if _, err := Import(target, raw, time.Now()); err == nil {
 		t.Fatal("Import ignored the project lock")
 	}
@@ -122,7 +123,7 @@ func TestImportKeepsAPreImportStateCopy(t *testing.T) {
 	if _, added, err := Remember(target, "target-only note", now); err != nil || !added {
 		t.Fatalf("Remember = %v, %v", added, err)
 	}
-	raw := []byte(`{"format":"lore-memory","version":1,"notes":[{"at":"2026-12-05T18:00:00Z","text":"imported note"}]}`)
+	raw := []byte(`{"format":"brainhydra-memory","version":1,"notes":[{"at":"2026-12-05T18:00:00Z","text":"imported note"}]}`)
 	if _, err := Import(target, raw, now); err != nil {
 		t.Fatal(err)
 	}

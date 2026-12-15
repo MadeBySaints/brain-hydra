@@ -9,7 +9,7 @@ set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 version=$(sed -n 's/^const Version = "\(.*\)"/\1/p' "$root/internal/version/version.go")
 if [ -z "$version" ]; then
-  echo "could not read the Lore version" >&2
+  echo "could not read the BrainHydra version" >&2
   exit 1
 fi
 out="build/releases/$version"
@@ -22,16 +22,16 @@ targets="linux/amd64 linux/arm64 darwin/amd64 darwin/arm64"
 for target in $targets; do
   os=${target%/*}
   arch=${target#*/}
-  name="lore_${version}_${os}_${arch}"
+  name="brainhydra_${version}_${os}_${arch}"
   dir="$out/$name"
   mkdir -p "$dir"
   echo "building $name"
-  CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -buildvcs=false -trimpath -ldflags '-s -w' -o "$dir/lore" ./cmd/lore
-  CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -buildvcs=false -trimpath -ldflags '-s -w' -o "$dir/lore-desktop" ./cmd/lore-desktop
+  CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -buildvcs=false -trimpath -ldflags '-s -w' -o "$dir/brainhydra" ./cmd/brainhydra
+  CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -buildvcs=false -trimpath -ldflags '-s -w' -o "$dir/brainhydra-desktop" ./cmd/brainhydra-desktop
   cp bin/install.sh "$dir/install.sh"
   printf '%s\n' "$version" > "$dir/VERSION"
   cp README.md LICENSE "$dir/"
-  chmod 0755 "$dir/install.sh" "$dir/lore" "$dir/lore-desktop"
+  chmod 0755 "$dir/install.sh" "$dir/brainhydra" "$dir/brainhydra-desktop"
   tar -C "$out" -czf "$out/$name.tar.gz" "$name"
   rm -rf "$dir"
 done

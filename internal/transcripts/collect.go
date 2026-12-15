@@ -14,7 +14,7 @@ type source interface {
 	Collect(*collector)
 }
 
-// allSources is also the order `lore status` reports coverage in.
+// allSources is also the order `brainhydra status` reports coverage in.
 var allSources = []source{claudeSource{}, codexSource{}, freebuffSource{}, desktopSource{}, aiderSource{}, geminiSource{}}
 
 // StampVersion namespaces the cached stamps and the coverage census. Bumping it

@@ -27,7 +27,7 @@ func clean(text string) string {
 }
 
 // Redact removes credentials from text that is about to reach a committed file.
-// Session digests pass through clean; a note someone asked Lore to keep is
+// Session digests pass through clean; a note someone asked BrainHydra to keep is
 // redacted here as well, because the note path is the one most likely to carry
 // a pasted secret.
 func Redact(text string) string {
@@ -120,12 +120,12 @@ func ignorable(text string) bool {
 	if strings.TrimSpace(tagPattern.ReplaceAllString(text, " ")) == "" {
 		return true
 	}
-	if strings.Contains(text, "<!-- lore:start -->") {
+	if strings.Contains(text, "<!-- brainhydra:start -->") {
 		return true
 	}
 	lower := strings.ToLower(text)
 	for _, prefix := range []string{
-		"lore keeps this project's memory",
+		"brainhydra keeps this project's memory",
 		"<user_instructions>",
 		"<environment_context>",
 		"# agents.md instructions",

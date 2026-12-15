@@ -20,7 +20,7 @@ func TestGeminiReportsMalformedTranscriptAndDoesNotCountItAsMatched(t *testing.T
 	}
 	writeText(t, filepath.Join(chats, "broken.jsonl"), `{"sessionId":"partial","type":"user","content":"A valid prompt"}`+"\n"+`{"sessionId":"partial",`)
 	isolateTranscripts(t)
-	t.Setenv("LORE_GEMINI_DIR", gemini)
+	t.Setenv("BRAINHYDRA_GEMINI_DIR", gemini)
 
 	sessions, seen, diag := Collect(root, nil)
 	if len(sessions) != 0 {
@@ -80,7 +80,7 @@ func TestGeminiReadsJSONLAndLegacyJSONForThisProject(t *testing.T) {
 		`{"sessionId":"other","type":"user","content":"not this project"}`,
 	)
 	isolateTranscripts(t)
-	t.Setenv("LORE_GEMINI_DIR", gemini)
+	t.Setenv("BRAINHYDRA_GEMINI_DIR", gemini)
 
 	sessions, _, diag := Collect(root, nil)
 	if len(sessions) != 2 {

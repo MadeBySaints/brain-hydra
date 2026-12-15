@@ -1,4 +1,4 @@
-// Package config remembers the projects Lore has attached to.
+// Package config remembers the projects BrainHydra has attached to.
 package config
 
 import (
@@ -6,7 +6,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"lore/internal/fsutil"
+	"brainhydra/internal/fsutil"
 )
 
 // Project is a recently opened folder.
@@ -24,19 +24,19 @@ type Config struct {
 	SuppressCloudWarnings bool `json:"suppressCloudWarnings,omitempty"`
 }
 
-// Dir is Lore's per-user configuration directory.
+// Dir is BrainHydra's per-user configuration directory.
 func Dir() string {
-	if dir := os.Getenv("LORE_CONFIG_DIR"); dir != "" {
+	if dir := os.Getenv("BRAINHYDRA_CONFIG_DIR"); dir != "" {
 		return dir
 	}
 	if os.Getenv("APPDATA") != "" {
-		return filepath.Join(os.Getenv("APPDATA"), "Lore")
+		return filepath.Join(os.Getenv("APPDATA"), "BrainHydra")
 	}
 	if dir := os.Getenv("XDG_CONFIG_HOME"); dir != "" {
-		return filepath.Join(dir, "lore")
+		return filepath.Join(dir, "brainhydra")
 	}
 	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".config", "lore")
+	return filepath.Join(home, ".config", "brainhydra")
 }
 
 func path() string {

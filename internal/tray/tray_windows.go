@@ -81,7 +81,7 @@ var active *window
 
 var wndProcCallback = syscall.NewCallback(wndProc)
 
-// Run shows the Lore icon in the notification area and blocks until Quit is
+// Run shows the BrainHydra icon in the notification area and blocks until Quit is
 // chosen from its menu.
 func Run(cfg Config) error {
 	// The window is owned by the thread that creates it, and GetMessage reads
@@ -90,10 +90,10 @@ func Run(cfg Config) error {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	if active != nil {
-		return errors.New("a Lore tray icon is already open")
+		return errors.New("a BrainHydra tray icon is already open")
 	}
 	instance, _, _ := procGetModuleHandle.Call(0)
-	name, _ := syscall.UTF16PtrFromString("LoreTrayWindow")
+	name, _ := syscall.UTF16PtrFromString("BrainHydraTrayWindow")
 	class := wndClassEx{
 		Size:      uint32(unsafe.Sizeof(wndClassEx{})),
 		WndProc:   wndProcCallback,
@@ -102,18 +102,18 @@ func Run(cfg Config) error {
 	}
 	atom, _, err := procRegisterClassEx.Call(uintptr(unsafe.Pointer(&class)))
 	if atom == 0 && err != syscall.Errno(classExists) {
-		return errors.New("cannot register the Lore tray window: " + err.Error())
+		return errors.New("cannot register the BrainHydra tray window: " + err.Error())
 	}
 	handle, _, err := procCreateWindowEx.Call(0,
 		uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(name)), 0,
 		0, 0, 0, 0, 0, 0, instance, 0)
 	if handle == 0 {
-		return errors.New("cannot create the Lore tray window: " + err.Error())
+		return errors.New("cannot create the BrainHydra tray window: " + err.Error())
 	}
 	menu, _, _ := procCreatePopupMenu.Call()
 	if menu == 0 {
 		procDestroyWindow.Call(handle)
-		return errors.New("cannot create the Lore tray menu")
+		return errors.New("cannot create the BrainHydra tray menu")
 	}
 	w := &window{handle: handle, menu: menu, icon: loadIcon(instance), cfg: cfg}
 	w.data = notifyIconData{
@@ -131,11 +131,11 @@ func Run(cfg Config) error {
 		active = nil
 		procDestroyMenu.Call(menu)
 		procDestroyWindow.Call(handle)
-		return errors.New("Windows refused the Lore notification-area icon")
+		return errors.New("Windows refused the BrainHydra notification-area icon")
 	}
-	appendMenu(menu, mfString, commandOpen, "Open Lore")
+	appendMenu(menu, mfString, commandOpen, "Open BrainHydra")
 	appendMenu(menu, mfSeparator, 0, "")
-	appendMenu(menu, mfString, commandQuit, "Quit Lore")
+	appendMenu(menu, mfString, commandQuit, "Quit BrainHydra")
 
 	var msg message
 	for {
@@ -167,7 +167,7 @@ func wndProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 	case trayMessage:
 		switch lParam {
 		case wmLButtonDblClk:
-			w.openLore()
+			w.openBrainHydra()
 		case wmRButtonUp:
 			w.showMenu()
 		}
@@ -175,7 +175,7 @@ func wndProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 	case wmCommand:
 		switch uint32(wParam) & 0xFFFF {
 		case commandOpen:
-			w.openLore()
+			w.openBrainHydra()
 		case commandQuit:
 			procShellNotifyIcon.Call(nimDelete, uintptr(unsafe.Pointer(&w.data)))
 			procDestroyWindow.Call(hwnd)
@@ -192,8 +192,8 @@ func wndProc(hwnd, msg, wParam, lParam uintptr) uintptr {
 	return ret
 }
 
-// openLore runs the callback off the message loop: opening a window can block.
-func (w *window) openLore() {
+// openBrainHydra runs the callback off the message loop: opening a window can block.
+func (w *window) openBrainHydra() {
 	if w != nil && w.cfg.Open != nil {
 		go w.cfg.Open()
 	}
@@ -209,7 +209,7 @@ func (w *window) showMenu() {
 	procPostMessage.Call(w.handle, wmNull, 0, 0)
 }
 
-// loadIcon takes Lore's own icon out of this executable, so the tray matches
+// loadIcon takes BrainHydra's own icon out of this executable, so the tray matches
 // the window and the shortcuts. A build without the embedded icon falls back to
 // the standard application icon.
 func loadIcon(instance uintptr) uintptr {

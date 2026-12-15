@@ -12,16 +12,16 @@ import (
 	"sync/atomic"
 	"time"
 
-	"lore/internal/archive"
-	"lore/internal/bank"
-	"lore/internal/fsutil"
-	"lore/internal/harness"
-	"lore/internal/notify"
-	"lore/internal/proc"
-	"lore/internal/project"
-	"lore/internal/render"
-	"lore/internal/state"
-	"lore/internal/transcripts"
+	"brainhydra/internal/archive"
+	"brainhydra/internal/bank"
+	"brainhydra/internal/fsutil"
+	"brainhydra/internal/harness"
+	"brainhydra/internal/notify"
+	"brainhydra/internal/proc"
+	"brainhydra/internal/project"
+	"brainhydra/internal/render"
+	"brainhydra/internal/state"
+	"brainhydra/internal/transcripts"
 )
 
 // Result summarizes a sync.
@@ -43,8 +43,11 @@ type Result struct {
 	// Coverage counts the transcripts read per source and how many belong to
 	// this project.
 	Coverage []transcripts.Coverage `json:"coverage,omitempty"`
-	// Skipped is set when another Lore process held the write lock.
+	// Skipped is set when another BrainHydra process held the write lock.
 	Skipped bool `json:"skipped,omitempty"`
+	// Warnings are problems that do not fail the sync but need attention, such
+	// as a .gitignore rule that hides the shared memory files from git.
+	Warnings []string `json:"warnings,omitempty"`
 	// WebhookError reports a failed optional delivery. The memory write is
 	// still successful; callers print this instead of failing the command.
 	WebhookError string `json:"webhookError,omitempty"`
@@ -105,7 +108,7 @@ func Import(root string, raw []byte, now time.Time) (ImportResult, error) {
 	if _, err := bank.Ensure(resolved); err != nil {
 		return ImportResult{}, err
 	}
-	lock, err := fsutil.AcquireWithin(filepath.Join(resolved, ".lore", "sync.lock"), 5*time.Second)
+	lock, err := fsutil.AcquireWithin(filepath.Join(resolved, ".brainhydra", "sync.lock"), 5*time.Second)
 	if err != nil {
 		return ImportResult{Root: resolved}, err
 	}
@@ -120,7 +123,7 @@ func Import(root string, raw []byte, now time.Time) (ImportResult, error) {
 		return result, nil
 	}
 	// Keep the pre-import state so a failed bank refresh does not leave the
-	// target with no way back. This is separate from the schema migration .bak.
+	// target with no way back.
 	if raw, err := os.ReadFile(state.Path(resolved)); err == nil {
 		if err := fsutil.Write(state.Path(resolved)+".pre-import", raw); err != nil {
 			return ImportResult{}, err
@@ -140,16 +143,13 @@ func Import(root string, raw []byte, now time.Time) (ImportResult, error) {
 // InstallResult summarizes connect/init.
 type InstallResult struct {
 	Result
-	ClaudeHooks bool     `json:"claudeHooks"`
-	ClaudeMCP   bool     `json:"claudeMCP"`
-	FreebuffMCP bool     `json:"freebuffMCP"`
-	Gitignore   bool     `json:"gitignore"`
-	Targets     []string `json:"targets,omitempty"`
-	// Removed names legacy instruction targets cleaned up by this install.
-	Removed []string `json:"removed,omitempty"`
+	ClaudeHooks bool `json:"claudeHooks"`
+	ClaudeMCP   bool `json:"claudeMCP"`
+	FreebuffMCP bool `json:"freebuffMCP"`
+	Gitignore   bool `json:"gitignore"`
 }
 
-// Status describes a project's memory bank for the UI and `lore status`.
+// Status describes a project's memory bank for the UI and `brainhydra status`.
 type Status struct {
 	Root      string    `json:"root"`
 	Name      string    `json:"name"`
@@ -175,8 +175,8 @@ type Status struct {
 	HandoffCard string    `json:"handoffCard,omitempty"`
 }
 
-// Sync reads new transcripts, then rewrites the generated section of all three
-// memory files. Text outside the lore markers is never touched. Only one Lore
+// Sync reads new transcripts, then rewrites the generated section of AGENTS.md,
+// .brainhydra/wiki.md and .brainhydra/index.md. Text outside the brainhydra markers is never touched. Only one BrainHydra
 // process writes a project at a time; a second one returns Skipped rather than
 // racing the watcher, a hook or the MCP server.
 func Sync(root string, now time.Time) (Result, error) {
@@ -193,7 +193,7 @@ func syncProject(root string, now time.Time, useLock, notifySync bool) (Result, 
 	}
 	root = resolved
 	if useLock {
-		lock, err := fsutil.Acquire(filepath.Join(root, ".lore", "sync.lock"))
+		lock, err := fsutil.Acquire(filepath.Join(root, ".brainhydra", "sync.lock"))
 		if errors.Is(err, fsutil.ErrLocked) {
 			// Do not claim a sync time or zero counts: no work was done.
 			return Result{Root: root, Skipped: true}, nil
@@ -212,6 +212,13 @@ func syncProject(root string, now time.Time, useLock, notifySync bool) (Result, 
 	result.Created = created
 	if err := ensureShim(root); err != nil {
 		return result, err
+	}
+	// State and journal hold session digests, so a git project must never see
+	// them as untracked files, even when only `sync` has been run.
+	if _, err := os.Stat(filepath.Join(root, ".git")); err == nil {
+		if _, err := harness.EnsureGitignore(root); err != nil {
+			return result, err
+		}
 	}
 
 	st, err := state.Load(root)
@@ -271,7 +278,7 @@ func syncProject(root string, now time.Time, useLock, notifySync bool) (Result, 
 	}
 
 	// The journal keeps every digest, including the ones wiki.md no longer
-	// renders, and stays local: .lore is gitignored while wiki.md is committed.
+	// renders, and stays local: only wiki.md and index.md in .brainhydra are committed.
 	if err := fsutil.WriteString(bank.JournalPath(root), docs.Journal); err != nil {
 		return result, err
 	}
@@ -287,6 +294,9 @@ func syncProject(root string, now time.Time, useLock, notifySync bool) (Result, 
 	result.Issues = st.Diagnostics.Issues
 	result.Conflicts = st.Diagnostics.Conflicts
 	result.Coverage = st.Diagnostics.Coverage
+	if warning := harness.IgnoreWarning(root); warning != "" {
+		result.Warnings = append(result.Warnings, warning)
+	}
 	if notifySync && (len(result.Created) > 0 || len(result.Updated) > 0 || len(sessions) > 0) {
 		emit(root, &result, notify.Event{
 			Event:    "sync",
@@ -373,7 +383,7 @@ func annotateCommits(root string, st *state.State, now time.Time) {
 }
 
 // ensureShim writes a project-local launcher. The committed prompt can then use
-// one relative command that works without Lore on PATH.
+// one relative command that works without BrainHydra on PATH.
 func ensureShim(root string) error {
 	exe, err := os.Executable()
 	if err != nil || exe == "" {
@@ -402,7 +412,7 @@ func ensureShim(root string) error {
 }
 
 // setManagedBlock replaces one generated section, but first preserves a block a
-// person edited outside Lore. The copy is local and the sync reports it, so a
+// person edited outside BrainHydra. The copy is local and the sync reports it, so a
 // hand edit is never silently lost.
 func setManagedBlock(root string, st *state.State, name, body string, now time.Time, result *Result) (bool, error) {
 	path := filepath.Join(root, name)
@@ -421,11 +431,11 @@ func setManagedBlock(root string, st *state.State, name, body string, now time.T
 		if ok {
 			previous := st.Blocks[name]
 			if previous != "" && previous != bank.Hash(current) {
-				conflictRel := filepath.ToSlash(filepath.Join(".lore", "conflicts", fmt.Sprintf("%s.%s.md", name, now.Format("20060102-150405"))))
+				conflictRel := filepath.ToSlash(filepath.Join(bank.Dir, "conflicts", fmt.Sprintf("%s.%s.md", bank.ShortName(name), now.Format("20060102-150405"))))
 				if err := fsutil.WriteString(filepath.Join(root, filepath.FromSlash(conflictRel)), current+"\n"); err != nil {
 					return false, err
 				}
-				conflict := fmt.Sprintf("%s was edited outside Lore; the previous block was saved to %s", name, conflictRel)
+				conflict := fmt.Sprintf("%s was edited outside BrainHydra; the previous block was saved to %s", name, conflictRel)
 				st.Diagnostics.Conflicts = append(st.Diagnostics.Conflicts, conflict)
 				result.Conflicts = append(result.Conflicts, conflict)
 			}
@@ -477,14 +487,6 @@ func Install(root, exe string) (InstallResult, error) {
 	if err != nil {
 		return InstallResult{}, err
 	}
-	targets, err := harness.InstallInstructionTargets(root, render.PortablePrompt())
-	if err != nil {
-		return InstallResult{}, err
-	}
-	removed, err := harness.RemoveLegacyInstructionTargets(root)
-	if err != nil {
-		return InstallResult{}, err
-	}
 	result, err := Sync(root, time.Now())
 	if err != nil {
 		return InstallResult{}, err
@@ -496,8 +498,6 @@ func Install(root, exe string) (InstallResult, error) {
 		ClaudeMCP:   claudeMCPChanged || harness.ClaudeMCPInstalled(root),
 		FreebuffMCP: freebuffChanged || harness.FreebuffInstalled(root),
 		Gitignore:   gitChanged,
-		Targets:     targets,
-		Removed:     removed,
 	}, nil
 }
 
@@ -511,7 +511,7 @@ func Remember(root, text string, now time.Time) (Result, bool, error) {
 	if _, err := bank.Ensure(root); err != nil {
 		return Result{}, false, err
 	}
-	lock, err := fsutil.AcquireWithin(filepath.Join(root, ".lore", "sync.lock"), 5*time.Second)
+	lock, err := fsutil.AcquireWithin(filepath.Join(root, ".brainhydra", "sync.lock"), 5*time.Second)
 	if err != nil {
 		return Result{Root: root}, false, err
 	}
@@ -548,7 +548,7 @@ func Handoff(root string, h state.Handoff, now time.Time) (Result, error) {
 	if _, err := bank.Ensure(root); err != nil {
 		return Result{}, err
 	}
-	lock, err := fsutil.AcquireWithin(filepath.Join(root, ".lore", "sync.lock"), 5*time.Second)
+	lock, err := fsutil.AcquireWithin(filepath.Join(root, ".brainhydra", "sync.lock"), 5*time.Second)
 	if err != nil {
 		return Result{Root: root}, err
 	}
@@ -588,7 +588,7 @@ func Forget(root, source, id, note string, now time.Time) (Result, int, error) {
 	if _, err := bank.Ensure(root); err != nil {
 		return Result{}, 0, err
 	}
-	lock, err := fsutil.AcquireWithin(filepath.Join(root, ".lore", "sync.lock"), 5*time.Second)
+	lock, err := fsutil.AcquireWithin(filepath.Join(root, ".brainhydra", "sync.lock"), 5*time.Second)
 	if err != nil {
 		return Result{Root: root}, 0, err
 	}
@@ -664,19 +664,8 @@ func Inspect(root string) (Status, error) {
 			status.Conflicts = append(status.Conflicts, conflict)
 		}
 	}
-	for _, issue := range st.Diagnostics.Issues {
-		// States written before the split put preserved blocks in Issues. A
-		// conflict is not an unreadable store, so classify it once here for
-		// every reader instead of asking each output to filter the text.
-		if strings.Contains(issue, "was edited outside Lore") {
-			if preservedBlockExists(root, issue) {
-				status.Conflicts = append(status.Conflicts, issue)
-			}
-			continue
-		}
-		status.Issues = append(status.Issues, issue)
-	}
-	if matches, _ := filepath.Glob(filepath.Join(root, ".lore", "conflicts", "*.md")); len(matches) > 0 {
+	status.Issues = append(status.Issues, st.Diagnostics.Issues...)
+	if matches, _ := filepath.Glob(filepath.Join(root, ".brainhydra", "conflicts", "*.md")); len(matches) > 0 {
 		status.ConflictCount = len(matches)
 	}
 	status.Coverage = st.Diagnostics.Coverage
@@ -708,7 +697,7 @@ func HandleHook(root string, in HookInput) (string, error) {
 	if _, err := bank.Ensure(root); err != nil {
 		return "", err
 	}
-	if os.Getenv("LORE_NO_SPAWN") == "" {
+	if os.Getenv("BRAINHYDRA_NO_SPAWN") == "" {
 		_ = proc.Self("sync", "--project", root, "--quiet")
 	}
 	if in.HookEventName != "SessionStart" {

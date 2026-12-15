@@ -31,7 +31,7 @@ func (desktopSource) Name() string { return desktopSourceName }
 func (desktopSource) Collect(c *collector) { c.desktop() }
 
 func desktopRoot() string {
-	if dir := os.Getenv("LORE_FREEBUFF_DESKTOP_DIR"); dir != "" {
+	if dir := os.Getenv("BRAINHYDRA_FREEBUFF_DESKTOP_DIR"); dir != "" {
 		return dir
 	}
 	home, _ := os.UserHomeDir()
@@ -128,7 +128,7 @@ func desktopStamp(path string) Stamp {
 // a live file is not possible. It also reports how many threads ran in Cloud,
 // which is metadata only: their content is never read because it is not there.
 func parseDesktop(path, root string, owns func(string) bool) ([]Session, int, error) {
-	dir, err := os.MkdirTemp("", "lore-desktop-")
+	dir, err := os.MkdirTemp("", "brainhydra-desktop-")
 	if err != nil {
 		return nil, 0, err
 	}

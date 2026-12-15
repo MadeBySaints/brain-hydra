@@ -50,7 +50,7 @@ func (codexSource) Collect(c *collector) {
 }
 
 func codexRoot() string {
-	if dir := os.Getenv("LORE_CODEX_DIR"); dir != "" {
+	if dir := os.Getenv("BRAINHYDRA_CODEX_DIR"); dir != "" {
 		return dir
 	}
 	home, _ := os.UserHomeDir()

@@ -1,4 +1,4 @@
-// Package brief assembles the small, prioritized views of Lore's memory that
+// Package brief assembles the small, prioritized views of BrainHydra's memory that
 // agents and the CLI read: a resuming handoff, a ranked search, and a context
 // document that stays inside a byte budget.
 package brief
@@ -12,10 +12,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"lore/internal/bank"
-	"lore/internal/render"
-	"lore/internal/state"
-	"lore/internal/transcripts"
+	"brainhydra/internal/bank"
+	"brainhydra/internal/render"
+	"brainhydra/internal/state"
+	"brainhydra/internal/transcripts"
 )
 
 // DefaultContextBytes is the context ceiling when the caller does not set one.
@@ -45,11 +45,11 @@ func Context(root, query string, maxBytes int) string {
 	if strings.TrimSpace(query) != "" {
 		sections = append(sections, section{name: "matches", body: Search(root, query, 6)})
 	}
-	sections = append(sections, section{name: "wiki.md", body: readTrimmed(filepath.Join(root, bank.WikiFile), 16000)})
+	sections = append(sections, section{name: bank.WikiFile, body: readTrimmed(filepath.Join(root, bank.WikiFile), 16000)})
 	if err == nil {
 		sections = append(sections, section{name: "recent", body: recentSessions(st, 3)})
 	}
-	sections = append(sections, section{name: "index.md", body: readTrimmed(filepath.Join(root, bank.IndexFile), 12000)})
+	sections = append(sections, section{name: bank.IndexFile, body: readTrimmed(filepath.Join(root, bank.IndexFile), 12000)})
 
 	var b strings.Builder
 	for _, s := range sections {
@@ -113,13 +113,13 @@ func trimTo(text string, limit int) string {
 }
 
 // Recent is the resuming-a-session view: the latest handoff, then where the
-// last chats left off. It says what Lore cannot know (whether the work
+// last chats left off. It says what BrainHydra cannot know (whether the work
 // finished) instead of implying a session is complete. An optional byte budget
 // keeps the CLI and MCP ceiling honest.
 func Recent(root string, maxBytes ...int) string {
 	st, err := state.Load(root)
 	if err != nil {
-		return "Lore could not read its state: " + err.Error()
+		return "BrainHydra could not read its state: " + err.Error()
 	}
 	var b strings.Builder
 	b.WriteString("Where the last sessions left off in " + root + ":\n")
@@ -127,8 +127,8 @@ func Recent(root string, maxBytes ...int) string {
 		b.WriteString("\n" + block + "\n")
 	}
 	b.WriteString(recentSessions(st, 3))
-	if matches, _ := filepath.Glob(filepath.Join(root, ".lore", "conflicts", "*.md")); len(matches) > 0 {
-		fmt.Fprintf(&b, "\n%d preserved block(s) in .lore/conflicts need review.\n", len(matches))
+	if matches, _ := filepath.Glob(filepath.Join(root, ".brainhydra", "conflicts", "*.md")); len(matches) > 0 {
+		fmt.Fprintf(&b, "\n%d preserved block(s) in .brainhydra/conflicts need review.\n", len(matches))
 	}
 	if len(st.Diagnostics.Conflicts) > 0 {
 		b.WriteString("\nPreserved blocks to review:\n")
@@ -139,7 +139,7 @@ func Recent(root string, maxBytes ...int) string {
 	if len(st.Diagnostics.Issues) > 0 {
 		b.WriteString("\nCould not read:\n")
 		for _, issue := range st.Diagnostics.Issues {
-			if strings.Contains(issue, "was edited outside Lore") {
+			if strings.Contains(issue, "was edited outside BrainHydra") {
 				continue
 			}
 			b.WriteString("- " + issue + "\n")
@@ -158,7 +158,7 @@ func Recent(root string, maxBytes ...int) string {
 			fmt.Fprintf(&b, "- %s — %s\n", st.Notes[i].At.Format("2 Jan 2006"), st.Notes[i].Text)
 		}
 	}
-	b.WriteString("\nLore records what was asked and which files were touched, not whether the work finished. Check those files before continuing.\n")
+	b.WriteString("\nBrainHydra records what was asked and which files were touched, not whether the work finished. Check those files before continuing.\n")
 	text := strings.TrimSpace(b.String())
 	limit := DefaultContextBytes
 	if len(maxBytes) > 0 && maxBytes[0] > 0 {
@@ -348,7 +348,7 @@ func parseQuery(raw string) (query, error) {
 		}
 	}
 	if len(q.terms) == 0 && len(q.phrases) == 0 {
-		return q, fmt.Errorf("give at least one search term, for example `lore search \"sync lock\"`")
+		return q, fmt.Errorf("give at least one search term, for example `brainhydra search \"sync lock\"`")
 	}
 	if len(q.phrases) == 0 && len(q.terms) > 1 {
 		// All terms are still required; an exact run of them is a ranking

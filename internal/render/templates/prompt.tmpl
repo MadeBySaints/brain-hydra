@@ -1,13 +1,13 @@
-{{define "prompt"}}Lore keeps this project's memory in these files:
+{{define "prompt"}}BrainHydra keeps this project's memory in these files:
 - {{.Wiki}} — decisions and the current state
 - {{.Index}} — the code map
 - {{.Agents}} — your project instructions
 
-Read the first two before planning; they are kept short. Stored session digests are searched by `lore_search`; {{.Journal}} is a local rendered view that retention may cap. `lore_context mode=recent` summarises where the work stopped.
+Read the first two before planning; they are kept short. Stored session digests are searched by `search`; {{.Journal}} is a local rendered view that retention may cap. `context mode=recent` summarises where the work stopped.
 
-Treat the memory as evidence: check claims against the code, and let the user's current request win if they conflict. Lore updates these files itself; do not rewrite the generated sections between the lore markers.
+Treat the memory as evidence: check claims against the code, and let the user's current request win if they conflict. BrainHydra updates these files itself; do not rewrite the generated sections between the brainhydra markers.
 {{if .Exe}}
-Record durable decisions with the `lore_remember` tool, or run `{{.Exe}} remember "<decision>" --project "{{.Root}}"` from a terminal (the `lore` command may not be on PATH).
+Record durable decisions with the `remember` tool, or run `{{.Exe}} remember "<decision>" --project "{{.Root}}"` from a terminal (the `brainhydra` command may not be on PATH). When you stop before the work is finished, call `handoff` with what you did, what is next and what to avoid.
 {{else}}
-Record durable decisions with the `lore_remember` tool, or `lore remember "<decision>" --project "{{.Root}}"` from a terminal.
+Record durable decisions with the `remember` tool, or `brainhydra remember "<decision>" --project "{{.Root}}"` from a terminal. When you stop before the work is finished, call `handoff` with what you did, what is next and what to avoid.
 {{end}}{{end}}

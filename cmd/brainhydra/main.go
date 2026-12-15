@@ -1,4 +1,5 @@
-// Command lore keeps a project's memory in AGENTS.md, wiki.md and index.md.
+// Command brainhydra keeps a project's memory in AGENTS.md, .brainhydra/wiki.md and
+// .brainhydra/index.md.
 package main
 
 import (
@@ -16,18 +17,18 @@ import (
 	"strings"
 	"time"
 
-	"lore/internal/bank"
-	"lore/internal/brief"
-	"lore/internal/config"
-	"lore/internal/engine"
-	"lore/internal/fsutil"
-	"lore/internal/mcp"
-	"lore/internal/proc"
-	"lore/internal/render"
-	"lore/internal/server"
-	"lore/internal/state"
-	"lore/internal/tray"
-	"lore/internal/version"
+	"brainhydra/internal/bank"
+	"brainhydra/internal/brief"
+	"brainhydra/internal/config"
+	"brainhydra/internal/engine"
+	"brainhydra/internal/fsutil"
+	"brainhydra/internal/mcp"
+	"brainhydra/internal/proc"
+	"brainhydra/internal/render"
+	"brainhydra/internal/server"
+	"brainhydra/internal/state"
+	"brainhydra/internal/tray"
+	"brainhydra/internal/version"
 )
 
 // portAttempts is how many consecutive loopback ports desktop mode tries.
@@ -35,7 +36,7 @@ const portAttempts = 20
 
 // windowTitle is the dashboard page's title, so its app window can be found
 // again instead of opening a second one.
-const windowTitle = "Lore"
+const windowTitle = "BrainHydra"
 
 func main() {
 	// Every entry point — CLI, hook, MCP and dashboard — renders with the same
@@ -87,56 +88,59 @@ func main() {
 		cmdDesktop(args[1:])
 	case "status":
 		cmdStatus(args[1:])
+	case "clean":
+		cmdClean(args[1:])
 	case "version", "--version", "-v":
-		fmt.Println("Lore", version.Version)
+		fmt.Println("BrainHydra", version.Version)
 	case "help", "--help", "-h":
 		usage()
 	default:
-		fmt.Fprintf(os.Stderr, "lore: unknown command %q\n\n", args[0])
+		fmt.Fprintf(os.Stderr, "brainhydra: unknown command %q\n\n", args[0])
 		usage()
 		os.Exit(2)
 	}
 }
 
 func usage() {
-	fmt.Print(`Lore keeps a project's memory in three files it maintains itself:
+	fmt.Print(`BrainHydra keeps a project's memory in three files it maintains itself:
 
-  AGENTS.md  project instructions plus the session prompt
-  wiki.md    decisions and the last few sessions
-  index.md   code map, entry points and recent sessions
+  AGENTS.md              project instructions plus a short pointer to the memory
+  .brainhydra/wiki.md    decisions and the last few sessions
+  .brainhydra/index.md   code map, entry points and recent sessions
 
 Usage:
-  lore init [--project DIR]            create the files, hooks and MCP entry
-  lore status [--project DIR] [--json] show what is installed
-  lore sync [--project DIR] [--quiet]  refresh the memory files now
-  lore remember "text" [--project DIR] record a decision in wiki.md
-  lore note "text"                     one-line shortcut for remember
-  lore handoff --summary "..."          record where this session stopped
-  lore forget --note "..."              remove a note (or --session ID --source NAME)
-  lore retain [--journal-sessions N] [--journal-bytes N]  cap the journal view
-  lore prune --before DATE --archive FILE  archive and remove older digests
-  lore conflicts [--show FILE] [--prompt FILE] [--dismiss FILE|--dismiss-all]  review preserved blocks
-  lore export [--project DIR] [--output FILE|-]  write a portable memory archive
-  lore import [--project DIR] FILE [--json]     merge an archive (FILE or - for stdin)
-  lore context [--recent] [--query Q]   print the prioritized memory
-  lore search "terms" [--limit N] [--all]  rank matches; --all searches attached projects
-  lore search "terms" --archive FILE       search a pruned memory archive
-  lore projects [--json] [--prune]     list attached projects; --prune forgets missing folders
-  lore recap [--days N] [--json]       summarize the last N days from stored memory
-  lore doctor [--fix]                   check (and repair) the integrations
-  lore prompt [--project DIR]          print the session-start note
-  lore hook [--project DIR]            Claude Code hook entry point
-  lore mcp [--project DIR]             MCP stdio server for Freebuff
-  lore desktop [--project DIR] [--tray] local dashboard; --tray keeps it running
+  brainhydra init [--project DIR]            create the files, hooks and MCP entry
+  brainhydra status [--project DIR] [--json] show what is installed and every file BrainHydra manages
+  brainhydra clean [--project DIR] [--yes] [--keep-memory] [--force]  remove BrainHydra from a project (dry run unless --yes)
+  brainhydra sync [--project DIR] [--quiet]  refresh the memory files now
+  brainhydra remember "text" [--project DIR] record a decision in .brainhydra/wiki.md
+  brainhydra note "text"                     one-line shortcut for remember
+  brainhydra handoff --summary "..."          record where this session stopped
+  brainhydra forget --note "..."              remove a note (or --session ID --source NAME)
+  brainhydra retain [--journal-sessions N] [--journal-bytes N]  cap the journal view
+  brainhydra prune --before DATE --archive FILE  archive and remove older digests
+  brainhydra conflicts [--show FILE] [--prompt FILE] [--dismiss FILE|--dismiss-all]  review preserved blocks
+  brainhydra export [--project DIR] [--output FILE|-]  write a portable memory archive
+  brainhydra import [--project DIR] FILE [--json]     merge an archive (FILE or - for stdin)
+  brainhydra context [--recent] [--query Q]   print the prioritized memory
+  brainhydra search "terms" [--limit N] [--all]  rank matches; --all searches attached projects
+  brainhydra search "terms" --archive FILE       search a pruned memory archive
+  brainhydra projects [--json] [--prune]     list attached projects; --prune forgets missing folders
+  brainhydra recap [--days N] [--json]       summarize the last N days from stored memory
+  brainhydra doctor [--fix]                   check (and repair) the integrations
+  brainhydra prompt [--project DIR]          print the session-start note
+  brainhydra hook [--project DIR]            Claude Code hook entry point
+  brainhydra mcp [--project DIR]             MCP stdio server for Freebuff
+  brainhydra desktop [--project DIR] [--tray] local dashboard; --tray keeps it running
 
-The project defaults to the current directory or $LORE_PROJECT.
+The project defaults to the current directory or $BRAINHYDRA_PROJECT.
 `)
 }
 
 func projectRoot(value string) string {
 	path := value
 	if path == "" {
-		path = os.Getenv("LORE_PROJECT")
+		path = os.Getenv("BRAINHYDRA_PROJECT")
 	}
 	if path == "" {
 		path, _ = os.Getwd()
@@ -149,13 +153,21 @@ func projectRoot(value string) string {
 }
 
 func fatal(format string, args ...any) {
-	fmt.Fprintf(os.Stderr, "lore: "+format+"\n", args...)
+	fmt.Fprintf(os.Stderr, "brainhydra: "+format+"\n", args...)
 	os.Exit(1)
 }
 
 func warnWebhook(result engine.Result) {
 	if result.WebhookError != "" {
-		fmt.Fprintln(os.Stderr, "lore: webhook warning:", result.WebhookError)
+		fmt.Fprintln(os.Stderr, "brainhydra: webhook warning:", result.WebhookError)
+	}
+}
+
+// warnResult prints the sync's non-fatal warnings (for example a .gitignore
+// rule that hides the shared memory files) to stderr.
+func warnResult(result engine.Result) {
+	for _, warning := range result.Warnings {
+		fmt.Fprintln(os.Stderr, "brainhydra: warning:", warning)
 	}
 }
 
@@ -180,31 +192,26 @@ func cmdInit(args []string) {
 		fatal("%v", err)
 	}
 	warnWebhook(result.Result)
+	warnResult(result.Result)
 	cfg := config.Load()
 	cfg.Remember(root, bank.Name(root))
 	if err := cfg.Save(); err != nil {
-		fmt.Fprintln(os.Stderr, "lore: could not remember this project:", err)
+		fmt.Fprintln(os.Stderr, "brainhydra: could not remember this project:", err)
 	}
 	if *jsonOut {
 		printJSON(result)
 		return
 	}
 	fmt.Printf("Project: %s\n", root)
-	fmt.Printf("Memory:  AGENTS.md, wiki.md, index.md\n")
+	fmt.Printf("Memory:  AGENTS.md, .brainhydra/wiki.md, .brainhydra/index.md\n")
 	fmt.Printf("Claude Code hooks: %s\n", onOff(result.ClaudeHooks))
 	fmt.Printf("Claude MCP:        %s (.mcp.json)\n", onOff(result.ClaudeMCP))
 	if result.ClaudeMCP {
-		fmt.Println("Approve Lore once in Claude Code with /mcp.")
+		fmt.Println("Approve BrainHydra once in Claude Code with /mcp.")
 	}
 	fmt.Printf("Freebuff MCP:      %s (.agents/mcp.json)\n", onOff(result.FreebuffMCP))
-	if len(result.Targets) > 0 {
-		fmt.Printf("Instruction files: %s\n", strings.Join(result.Targets, ", "))
-	}
-	if len(result.Removed) > 0 {
-		fmt.Printf("Removed legacy instruction files: %s\n", strings.Join(result.Removed, ", "))
-	}
 	if result.Skipped {
-		fmt.Println("Sync skipped: another Lore process is already writing this project.")
+		fmt.Println("Sync skipped: another BrainHydra process is already writing this project.")
 	} else {
 		fmt.Printf("Indexed: %d files, %d sessions, %d notes\n", result.Files, result.Sessions, result.Notes)
 		if len(result.Created) > 0 {
@@ -237,7 +244,7 @@ func cmdSync(args []string) {
 	}
 	if result.Skipped {
 		if !*quiet {
-			fmt.Fprintln(os.Stderr, "Lore is already syncing this project; try again in a moment.")
+			fmt.Fprintln(os.Stderr, "BrainHydra is already syncing this project; try again in a moment.")
 		}
 		return
 	}
@@ -245,6 +252,7 @@ func cmdSync(args []string) {
 	if *quiet {
 		return
 	}
+	warnResult(result)
 	fmt.Printf("Synced %s: %d sessions, %d notes, %d files", root, result.Sessions, result.Notes, result.Files)
 	if len(result.Updated) > 0 {
 		fmt.Printf(" (updated %s)", strings.Join(result.Updated, ", "))
@@ -291,7 +299,7 @@ func cmdPrompt(args []string) {
 }
 
 // splitRememberArgs accepts --project and --json anywhere, so both
-// `lore remember --project P "text"` and `lore remember "text" --project P`
+// `brainhydra remember --project P "text"` and `brainhydra remember "text" --project P`
 // work. The standard flag package stops at the first positional argument.
 func splitRememberArgs(args []string) (project string, words []string, jsonOut bool) {
 	for i := 0; i < len(args); i++ {
@@ -511,7 +519,7 @@ func cmdPrune(args []string) {
 		return
 	}
 	fmt.Printf("Archived %d session(s) to %s; %d remain.\n", result.Archived, result.Archive, result.Remaining)
-	fmt.Println("The pre-prune state is at .lore/state.json.pre-prune.")
+	fmt.Println("The pre-prune state is at .brainhydra/state.json.pre-prune.")
 }
 
 func parsePruneDate(value string) (time.Time, error) {
@@ -597,11 +605,11 @@ func cmdConflicts(args []string) {
 		fmt.Println("No preserved blocks.")
 		return
 	}
-	fmt.Printf("%d preserved block(s) in .lore/conflicts:\n", len(conflicts))
+	fmt.Printf("%d preserved block(s) in .brainhydra/conflicts:\n", len(conflicts))
 	for _, conflict := range conflicts {
 		fmt.Printf("  %s (%d bytes)\n", conflict.Name, len(conflict.Text))
 	}
-	fmt.Println("Review with `lore conflicts --show FILE`, generate a fix prompt with `lore conflicts --prompt FILE`, then remove with `lore conflicts --dismiss FILE`.")
+	fmt.Println("Review with `brainhydra conflicts --show FILE`, generate a fix prompt with `brainhydra conflicts --prompt FILE`, then remove with `brainhydra conflicts --dismiss FILE`.")
 }
 
 func cmdExport(args []string) {
@@ -628,14 +636,14 @@ func cmdExport(args []string) {
 }
 
 func cmdImport(args []string) {
-	// Accept flags before or after the archive path, like `lore search`.
+	// Accept flags before or after the archive path, like `brainhydra search`.
 	project := ""
 	jsonOut := false
 	var positional []string
 	for i := 0; i < len(args); i++ {
 		switch {
 		case args[i] == "--help" || args[i] == "-h":
-			fmt.Println("Usage: lore import [--project DIR] [--json] FILE\n       lore import [--project DIR] [--json] -")
+			fmt.Println("Usage: brainhydra import [--project DIR] [--json] FILE\n       brainhydra import [--project DIR] [--json] -")
 			return
 		case args[i] == "--project" && i+1 < len(args):
 			project = args[i+1]
@@ -703,7 +711,7 @@ func cmdContext(args []string) {
 }
 
 func cmdSearch(args []string) {
-	// Flags may come before or after a quoted query, so `lore search "lock"
+	// Flags may come before or after a quoted query, so `brainhydra search "lock"
 	// --limit 3` works like the usage line suggests.
 	project := ""
 	limit := 8
@@ -781,7 +789,7 @@ func cmdSearch(args []string) {
 func cmdDoctor(args []string) {
 	fs := flag.NewFlagSet("doctor", flag.ExitOnError)
 	project := fs.String("project", "", "project folder")
-	fix := fs.Bool("fix", false, "repair Lore's integrations")
+	fix := fs.Bool("fix", false, "repair BrainHydra's integrations")
 	jsonOut := fs.Bool("json", false, "print JSON")
 	fs.Parse(args)
 	report, err := engine.Doctor(projectRoot(*project), *fix)
@@ -795,7 +803,7 @@ func cmdDoctor(args []string) {
 		}
 		return
 	}
-	fmt.Println("Lore doctor:", report.Root)
+	fmt.Println("BrainHydra doctor:", report.Root)
 	for _, check := range report.Checks {
 		fmt.Printf("  %-5s %-18s %s\n", strings.ToUpper(check.Status), check.Name, check.Detail)
 	}
@@ -833,10 +841,10 @@ func cmdDesktop(args []string) {
 	// watcher for the same folders; a named project just switches the running
 	// dashboard instead.
 	if url := runningDashboard(*port); url != "" {
-		fmt.Println("Lore desktop is already running:", url)
+		fmt.Println("BrainHydra desktop is already running:", url)
 		if root != "" {
 			if err := activateDashboard(url, root); err != nil {
-				fmt.Fprintln(os.Stderr, "lore: could not switch the dashboard to", root+":", err)
+				fmt.Fprintln(os.Stderr, "brainhydra: could not switch the dashboard to", root+":", err)
 			}
 		}
 		if !*noOpen {
@@ -868,7 +876,7 @@ func cmdDesktop(args []string) {
 		fatal("could not open a loopback port: %v", err)
 	}
 	url := "http://" + listener.Addr().String()
-	fmt.Println("Lore desktop:", url)
+	fmt.Println("BrainHydra desktop:", url)
 	if !*noOpen {
 		_ = proc.OpenWindow(url)
 	}
@@ -882,15 +890,15 @@ func cmdDesktop(args []string) {
 	// Open item shows the window again.
 	go func() {
 		if err := http.Serve(listener, dashboard.Handler()); err != nil {
-			fmt.Fprintln(os.Stderr, "lore:", err)
+			fmt.Fprintln(os.Stderr, "brainhydra:", err)
 		}
 	}()
 	if runtime.GOOS == "windows" {
-		fmt.Println("Lore is running from the notification area.")
+		fmt.Println("BrainHydra is running from the notification area.")
 	} else {
-		fmt.Println("Lore is running in the foreground; press Ctrl+C to stop.")
+		fmt.Println("BrainHydra is running in the foreground; press Ctrl+C to stop.")
 	}
-	if err := tray.Run(tray.Config{Tip: "Lore - project memory", Open: func() { showDashboard(url) }}); err != nil {
+	if err := tray.Run(tray.Config{Tip: "BrainHydra - project memory", Open: func() { showDashboard(url) }}); err != nil {
 		fatal("%v", err)
 	}
 }
@@ -943,61 +951,4 @@ func runningDashboard(port int) string {
 		}
 	}
 	return ""
-}
-
-func cmdStatus(args []string) {
-	fs := flag.NewFlagSet("status", flag.ExitOnError)
-	project := fs.String("project", "", "project folder")
-	jsonOut := fs.Bool("json", false, "print JSON")
-	fs.Parse(args)
-	root := projectRoot(*project)
-	status, err := engine.Inspect(root)
-	if err != nil {
-		fatal("%v", err)
-	}
-	if *jsonOut {
-		printJSON(status)
-		return
-	}
-	fmt.Println("Project:   ", status.Root)
-	fmt.Printf("Memory:     AGENTS.md %s · wiki.md %s · index.md %s\n",
-		present(status.Agents), present(status.Wiki), present(status.Index))
-	fmt.Printf("Sessions:   %d\nNotes:      %d\n", status.Sessions, status.Notes)
-	if status.Handoff != "" {
-		fmt.Printf("Handoff:    %s · %s\n", status.HandoffAt.Format("2 Jan 2006 15:04"), status.Handoff)
-	}
-	if status.CloudOnly > 0 && !engine.SuppressCloudWarnings() {
-		fmt.Printf("Cloud only: %d chat(s) with no local transcript\n", status.CloudOnly)
-	}
-	if status.ConflictCount > 0 {
-		fmt.Printf("Preserved:  %d block(s) in .lore/conflicts need review\n", status.ConflictCount)
-	}
-	for _, conflict := range status.Conflicts {
-		fmt.Printf("            %s\n", conflict)
-	}
-	for _, issue := range status.Issues {
-		fmt.Printf("Unreadable: %s\n", issue)
-	}
-	for i, cov := range status.Coverage {
-		label := "Coverage:  "
-		if i > 0 {
-			label = "           "
-		}
-		line := fmt.Sprintf("%s%s: %d read(s), %d for this project", label, cov.Source, cov.Seen, cov.Matched)
-		if cov.Other > 0 {
-			line += fmt.Sprintf(", %d for other folders", cov.Other)
-		}
-		fmt.Println(line)
-	}
-	if !status.LastSync.IsZero() {
-		fmt.Printf("Last sync:  %s\n", status.LastSync.Format("2 Jan 2006 15:04"))
-	}
-	fmt.Printf("Claude hooks: %s\nClaude MCP:   %s\nFreebuff MCP: %s\n", onOff(status.Claude), onOff(status.ClaudeMCP), onOff(status.Freebuff))
-}
-
-func present(ok bool) string {
-	if ok {
-		return "present"
-	}
-	return "missing"
 }

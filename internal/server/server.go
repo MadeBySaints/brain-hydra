@@ -1,4 +1,4 @@
-// Package server is Lore's local desktop dashboard.
+// Package server is BrainHydra's local desktop dashboard.
 package server
 
 import (
@@ -17,11 +17,11 @@ import (
 	"sync"
 	"time"
 
-	"lore/internal/bank"
-	"lore/internal/config"
-	"lore/internal/engine"
-	"lore/internal/portfolio"
-	"lore/internal/state"
+	"brainhydra/internal/bank"
+	"brainhydra/internal/config"
+	"brainhydra/internal/engine"
+	"brainhydra/internal/portfolio"
+	"brainhydra/internal/state"
 )
 
 // The dashboard and the mobile view are five files under web/ so the styling,
@@ -77,6 +77,7 @@ func (s *Server) Attach(path string) (engine.InstallResult, error) {
 		s.results = map[string]engine.Result{}
 		s.errors = map[string]string{}
 	}
+	root = s.known(root)
 	if _, running := s.watchers[root]; !running {
 		stop := make(chan struct{})
 		s.watchers[root] = stop
@@ -131,7 +132,7 @@ func (s *Server) Select(path string) error {
 		return err
 	}
 	if !portfolio.Initialized(root) {
-		return fmt.Errorf("%s has no memory yet; run lore init", root)
+		return fmt.Errorf("%s has no memory yet; run brainhydra init", root)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -140,6 +141,7 @@ func (s *Server) Select(path string) error {
 		s.results = map[string]engine.Result{}
 		s.errors = map[string]string{}
 	}
+	root = s.known(root)
 	if _, running := s.watchers[root]; !running {
 		stop := make(chan struct{})
 		s.watchers[root] = stop
@@ -172,6 +174,7 @@ func (s *Server) Resume() {
 		if err != nil || !portfolio.Initialized(root) {
 			continue
 		}
+		root = s.known(root)
 		if _, running := s.watchers[root]; running {
 			continue
 		}
@@ -196,6 +199,75 @@ func (s *Server) Detach() {
 	s.root = ""
 	s.lastErr = ""
 	s.mu.Unlock()
+}
+
+// Forget stops watching root and drops it from the remembered list without
+// touching any file in it. `brainhydra clean` calls it so a running dashboard
+// does not regenerate what was just removed.
+func (s *Server) Forget(path string) (string, error) {
+	root, err := bank.Resolve(path)
+	if err != nil {
+		root = filepath.Clean(path)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	root = s.known(root)
+	if stop, ok := s.watchers[root]; ok {
+		close(stop)
+		delete(s.watchers, root)
+	}
+	delete(s.results, root)
+	delete(s.errors, root)
+	if samePath(s.root, root) {
+		s.root = ""
+		s.lastErr = ""
+	}
+	kept := make([]config.Project, 0, len(s.cfg.Projects))
+	for _, project := range s.cfg.Projects {
+		if resolved, err := bank.Resolve(project.Path); err == nil && samePath(resolved, root) {
+			continue
+		}
+		if samePath(project.Path, root) {
+			continue
+		}
+		kept = append(kept, project)
+	}
+	if len(kept) == len(s.cfg.Projects) {
+		return root, nil
+	}
+	s.cfg.Projects = kept
+	return root, s.cfg.Save()
+}
+
+// samePath compares two project paths the way the CLI does: cleaned, and
+// case-insensitive on Windows, where two spellings of one folder differ only in case.
+func samePath(a, b string) bool {
+	a, b = filepath.Clean(a), filepath.Clean(b)
+	if runtime.GOOS == "windows" {
+		return strings.EqualFold(a, b)
+	}
+	return a == b
+}
+
+// known returns the key already used for root in the watcher, result or error
+// maps (whatever its capitalization), or root itself. The caller holds s.mu.
+func (s *Server) known(root string) string {
+	for key := range s.watchers {
+		if samePath(key, root) {
+			return key
+		}
+	}
+	for key := range s.results {
+		if samePath(key, root) {
+			return key
+		}
+	}
+	for key := range s.errors {
+		if samePath(key, root) {
+			return key
+		}
+	}
+	return root
 }
 
 // Close stops every watcher.
@@ -291,18 +363,13 @@ func healthOf(status engine.Status, conflicts int, lastError string, now time.Ti
 		bad = append(bad, "Sync failed: "+lastError)
 	}
 	for _, issue := range status.Issues {
-		// Older state recorded preserved blocks in Issues. The conflict count
-		// below already names them, and a conflict is not an unreadable store.
-		if strings.Contains(issue, "was edited outside Lore") {
-			continue
-		}
 		bad = append(bad, "Could not read: "+issue)
 	}
 	var missing []string
 	for _, file := range []struct {
 		name    string
 		present bool
-	}{{"AGENTS.md", status.Agents}, {"wiki.md", status.Wiki}, {"index.md", status.Index}} {
+	}{{bank.AgentsFile, status.Agents}, {bank.WikiFile, status.Wiki}, {bank.IndexFile, status.Index}} {
 		if !file.present {
 			missing = append(missing, file.name)
 		}
@@ -314,7 +381,7 @@ func healthOf(status engine.Status, conflicts int, lastError string, now time.Ti
 		warn = append(warn, "Preserved block: "+conflict)
 	}
 	if conflicts > len(status.Conflicts) {
-		warn = append(warn, fmt.Sprintf("%d preserved block(s) in .lore/conflicts need review.", conflicts))
+		warn = append(warn, fmt.Sprintf("%d preserved block(s) in .brainhydra/conflicts need review.", conflicts))
 	}
 	if status.LastSync.IsZero() {
 		warn = append(warn, "The project has not synced yet.")
@@ -495,6 +562,21 @@ func (s *Server) handleDetach(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "POST only", http.StatusMethodNotAllowed)
 		return
 	}
+	// An optional path detaches that project instead of the active one and also
+	// forgets it; the body is empty for the dashboard's own Detach button.
+	var body struct {
+		Path string `json:"path"`
+	}
+	_ = decode(r, &body)
+	if body.Path != "" {
+		root, err := s.Forget(body.Path)
+		if err != nil {
+			writeJSONError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true, "detached": root})
+		return
+	}
 	s.Detach()
 	writeJSON(w, map[string]any{"ok": true})
 }
@@ -518,7 +600,7 @@ func (s *Server) handleSync(w http.ResponseWriter, r *http.Request) {
 	}
 	if result.Skipped {
 		writeJSONStatus(w, http.StatusConflict, map[string]any{
-			"error":   "Another Lore process is writing this project; try again in a moment.",
+			"error":   "Another BrainHydra process is writing this project; try again in a moment.",
 			"skipped": true,
 		})
 		return
@@ -625,13 +707,9 @@ func splitLines(value string) []string {
 }
 
 func (s *Server) handleFile(w http.ResponseWriter, r *http.Request) {
-	name := r.URL.Query().Get("name")
-	allowed := false
-	for _, candidate := range bank.Files {
-		if candidate == name {
-			allowed = true
-		}
-	}
+	// The page labels the memory files by base name; accept that and the
+	// project-relative path.
+	name, allowed := bank.Canonical(r.URL.Query().Get("name"))
 	s.mu.Lock()
 	root := s.root
 	s.mu.Unlock()
@@ -697,7 +775,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 
 // handleConflicts lists the preserved managed blocks, builds an agent prompt
 // for one, and dismisses one after the user has reviewed it. Generating a
-// prompt changes nothing; dismissing deletes the copy in .lore/conflicts.
+// prompt changes nothing; dismissing deletes the copy in .brainhydra/conflicts.
 func (s *Server) handleConflicts(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	root := s.root

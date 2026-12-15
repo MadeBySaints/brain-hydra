@@ -8,21 +8,43 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
-	"lore/internal/config"
-	"lore/internal/engine"
-	"lore/internal/fsutil"
+	"brainhydra/internal/bank"
+	"brainhydra/internal/config"
+	"brainhydra/internal/engine"
+	"brainhydra/internal/fsutil"
 )
 
+func TestDashboardServesBrandImages(t *testing.T) {
+	t.Setenv("BRAINHYDRA_CONFIG_DIR", t.TempDir())
+	t.Setenv("BRAINHYDRA_NO_SPAWN", "1")
+	dashboard := New()
+	defer dashboard.Close()
+	server := httptest.NewServer(dashboard.Handler())
+	defer server.Close()
+	for _, asset := range []string{"/favicon.png", "/logo.png"} {
+		response, err := http.Get(server.URL + asset)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response.Body.Close()
+		if response.StatusCode != http.StatusOK || response.Header.Get("Content-Type") != "image/png" {
+			t.Fatalf("%s: status %d, content type %q", asset, response.StatusCode, response.Header.Get("Content-Type"))
+		}
+	}
+}
+
 func TestDashboardAttachesAndServesMemory(t *testing.T) {
-	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
-	t.Setenv("LORE_NO_SPAWN", "1")
-	t.Setenv("LORE_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
-	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
-	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
+	t.Setenv("BRAINHYDRA_CONFIG_DIR", t.TempDir())
+	t.Setenv("BRAINHYDRA_NO_SPAWN", "1")
+	t.Setenv("BRAINHYDRA_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
+	t.Setenv("BRAINHYDRA_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
+	t.Setenv("BRAINHYDRA_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
 
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module demo\n"), 0o644); err != nil {
@@ -39,7 +61,7 @@ func TestDashboardAttachesAndServesMemory(t *testing.T) {
 	}
 	home, _ := io.ReadAll(page.Body)
 	page.Body.Close()
-	if page.StatusCode != http.StatusOK || !strings.Contains(string(home), "<title>Lore</title>") {
+	if page.StatusCode != http.StatusOK || !strings.Contains(string(home), "<title>BrainHydra</title>") {
 		t.Fatalf("dashboard home = %d %q", page.StatusCode, home)
 	}
 
@@ -59,7 +81,7 @@ func TestDashboardAttachesAndServesMemory(t *testing.T) {
 
 	// A sync that loses the lock must say so and keep the last good snapshot
 	// instead of reporting a successful zero.
-	lock, err := fsutil.Acquire(filepath.Join(root, ".lore", "sync.lock"))
+	lock, err := fsutil.Acquire(filepath.Join(root, ".brainhydra", "sync.lock"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -235,7 +257,7 @@ func TestHealthOfReportsActionableChecks(t *testing.T) {
 		t.Fatalf("missing wiki = %+v", got)
 	}
 	preserved := base
-	preserved.Conflicts = []string{"wiki.md was edited outside Lore; the previous block was saved to .lore/conflicts/wiki.md.x.md"}
+	preserved.Conflicts = []string{"wiki.md was edited outside BrainHydra; the previous block was saved to .brainhydra/conflicts/wiki.md.x.md"}
 	got = healthOf(preserved, 1, "", now, false)
 	if got.Level != "warn" || strings.Contains(strings.Join(got.Details, " "), "Could not read") {
 		t.Fatalf("a preserved block was treated as unreadable: %+v", got)
@@ -246,11 +268,11 @@ func TestHealthOfReportsActionableChecks(t *testing.T) {
 }
 
 func TestSettingsSuppressCloudWarnings(t *testing.T) {
-	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
-	t.Setenv("LORE_NO_SPAWN", "1")
-	t.Setenv("LORE_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
-	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
-	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
+	t.Setenv("BRAINHYDRA_CONFIG_DIR", t.TempDir())
+	t.Setenv("BRAINHYDRA_NO_SPAWN", "1")
+	t.Setenv("BRAINHYDRA_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
+	t.Setenv("BRAINHYDRA_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
+	t.Setenv("BRAINHYDRA_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
 	defer engine.SetSuppressCloudWarnings(false)
 
 	root := t.TempDir()
@@ -287,11 +309,11 @@ func TestSettingsSuppressCloudWarnings(t *testing.T) {
 }
 
 func TestDashboardReviewsPreservedBlocks(t *testing.T) {
-	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
-	t.Setenv("LORE_NO_SPAWN", "1")
-	t.Setenv("LORE_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
-	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
-	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
+	t.Setenv("BRAINHYDRA_CONFIG_DIR", t.TempDir())
+	t.Setenv("BRAINHYDRA_NO_SPAWN", "1")
+	t.Setenv("BRAINHYDRA_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
+	t.Setenv("BRAINHYDRA_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
+	t.Setenv("BRAINHYDRA_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
 
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module demo\n"), 0o644); err != nil {
@@ -305,7 +327,7 @@ func TestDashboardReviewsPreservedBlocks(t *testing.T) {
 		t.Fatalf("attach failed: %v", attach)
 	}
 
-	dir := filepath.Join(root, ".lore", "conflicts")
+	dir := filepath.Join(root, ".brainhydra", "conflicts")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -325,15 +347,15 @@ func TestDashboardReviewsPreservedBlocks(t *testing.T) {
 	}
 
 	if rejected := postJSON(t, server.URL+"/api/conflicts", map[string]any{"name": "../wiki.md.20261201-120000.md"}); rejected["error"] == nil {
-		t.Fatalf("a path outside .lore/conflicts was accepted: %v", rejected)
+		t.Fatalf("a path outside .brainhydra/conflicts was accepted: %v", rejected)
 	}
 
 	prompt := getJSON(t, server.URL+"/api/conflicts?prompt="+url.QueryEscape(name))
-	if prompt["target"] != "wiki.md" || !strings.Contains(prompt["prompt"].(string), "preserved block") {
+	if prompt["target"] != bank.WikiFile || !strings.Contains(prompt["prompt"].(string), "preserved block") {
 		t.Fatalf("prompt = %v", prompt)
 	}
 	if rejected := getJSON(t, server.URL+"/api/conflicts?prompt="+url.QueryEscape("../wiki.md")); rejected["error"] == nil {
-		t.Fatalf("a path outside .lore/conflicts produced a prompt: %v", rejected)
+		t.Fatalf("a path outside .brainhydra/conflicts produced a prompt: %v", rejected)
 	}
 	dismissed := postJSON(t, server.URL+"/api/conflicts", map[string]any{"name": name})
 	if dismissed["ok"] != true {
@@ -349,11 +371,11 @@ func TestDashboardReviewsPreservedBlocks(t *testing.T) {
 }
 
 func TestDashboardReportsCorruptStateAsBadHealth(t *testing.T) {
-	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
-	t.Setenv("LORE_NO_SPAWN", "1")
-	t.Setenv("LORE_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
-	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
-	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
+	t.Setenv("BRAINHYDRA_CONFIG_DIR", t.TempDir())
+	t.Setenv("BRAINHYDRA_NO_SPAWN", "1")
+	t.Setenv("BRAINHYDRA_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
+	t.Setenv("BRAINHYDRA_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
+	t.Setenv("BRAINHYDRA_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module demo\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -363,7 +385,7 @@ func TestDashboardReportsCorruptStateAsBadHealth(t *testing.T) {
 	if _, err := dashboard.Attach(root); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, ".lore", "state.json"), []byte("{not json"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, ".brainhydra", "state.json"), []byte("{not json"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	status := dashboard.snapshot()
@@ -376,11 +398,11 @@ func TestDashboardReportsCorruptStateAsBadHealth(t *testing.T) {
 }
 
 func TestSelectingAWatchedProjectDoesNotRewriteMemory(t *testing.T) {
-	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
-	t.Setenv("LORE_NO_SPAWN", "1")
-	t.Setenv("LORE_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
-	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
-	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
+	t.Setenv("BRAINHYDRA_CONFIG_DIR", t.TempDir())
+	t.Setenv("BRAINHYDRA_NO_SPAWN", "1")
+	t.Setenv("BRAINHYDRA_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
+	t.Setenv("BRAINHYDRA_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
+	t.Setenv("BRAINHYDRA_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module demo\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -392,7 +414,7 @@ func TestSelectingAWatchedProjectDoesNotRewriteMemory(t *testing.T) {
 	if _, err := dashboard.Attach(root); err != nil {
 		t.Fatal(err)
 	}
-	indexPath := filepath.Join(root, "index.md")
+	indexPath := filepath.Join(root, bank.IndexFile)
 	before, err := os.ReadFile(indexPath)
 	if err != nil {
 		t.Fatal(err)
@@ -408,18 +430,18 @@ func TestSelectingAWatchedProjectDoesNotRewriteMemory(t *testing.T) {
 	if string(before) != string(after) {
 		t.Fatal("selecting an already-watched project rewrote index.md")
 	}
-	if conflicts, _ := filepath.Glob(filepath.Join(root, ".lore", "conflicts", "*.md")); len(conflicts) != 0 {
+	if conflicts, _ := filepath.Glob(filepath.Join(root, ".brainhydra", "conflicts", "*.md")); len(conflicts) != 0 {
 		t.Fatalf("selecting a project created conflicts: %v", conflicts)
 	}
 }
 
 func TestResumeWatchesRememberedProjects(t *testing.T) {
-	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
-	t.Setenv("LORE_NO_SPAWN", "1")
-	t.Setenv("LORE_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
-	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
-	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
-	t.Setenv("LORE_GEMINI_DIR", filepath.Join(t.TempDir(), "gemini"))
+	t.Setenv("BRAINHYDRA_CONFIG_DIR", t.TempDir())
+	t.Setenv("BRAINHYDRA_NO_SPAWN", "1")
+	t.Setenv("BRAINHYDRA_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
+	t.Setenv("BRAINHYDRA_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
+	t.Setenv("BRAINHYDRA_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
+	t.Setenv("BRAINHYDRA_GEMINI_DIR", filepath.Join(t.TempDir(), "gemini"))
 
 	first := t.TempDir()
 	second := t.TempDir()
@@ -427,7 +449,7 @@ func TestResumeWatchesRememberedProjects(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module demo\n"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := engine.Install(root, filepath.Join(root, "lore")); err != nil {
+		if _, err := engine.Install(root, filepath.Join(root, "brainhydra")); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -459,12 +481,12 @@ func TestResumeWatchesRememberedProjects(t *testing.T) {
 }
 
 func TestDashboardWatchesEveryAttachedProject(t *testing.T) {
-	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
-	t.Setenv("LORE_NO_SPAWN", "1")
-	t.Setenv("LORE_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
-	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
-	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
-	t.Setenv("LORE_GEMINI_DIR", filepath.Join(t.TempDir(), "gemini"))
+	t.Setenv("BRAINHYDRA_CONFIG_DIR", t.TempDir())
+	t.Setenv("BRAINHYDRA_NO_SPAWN", "1")
+	t.Setenv("BRAINHYDRA_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
+	t.Setenv("BRAINHYDRA_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
+	t.Setenv("BRAINHYDRA_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
+	t.Setenv("BRAINHYDRA_GEMINI_DIR", filepath.Join(t.TempDir(), "gemini"))
 
 	first := t.TempDir()
 	second := t.TempDir()
@@ -525,11 +547,11 @@ func TestDashboardWatchesEveryAttachedProject(t *testing.T) {
 }
 
 func TestHandoffAPIReportsInvalidAndFailedWrites(t *testing.T) {
-	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
-	t.Setenv("LORE_NO_SPAWN", "1")
-	t.Setenv("LORE_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
-	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
-	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
+	t.Setenv("BRAINHYDRA_CONFIG_DIR", t.TempDir())
+	t.Setenv("BRAINHYDRA_NO_SPAWN", "1")
+	t.Setenv("BRAINHYDRA_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
+	t.Setenv("BRAINHYDRA_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
+	t.Setenv("BRAINHYDRA_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
 
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module demo\n"), 0o644); err != nil {
@@ -550,7 +572,7 @@ func TestHandoffAPIReportsInvalidAndFailedWrites(t *testing.T) {
 	if _, err := dashboard.Attach(root); err != nil {
 		t.Fatal(err)
 	}
-	statePath := filepath.Join(root, ".lore", "state.json")
+	statePath := filepath.Join(root, ".brainhydra", "state.json")
 	if err := os.WriteFile(statePath, []byte("{not valid json"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -591,7 +613,7 @@ func TestMobileHealthHidesTheProjectRoot(t *testing.T) {
 }
 
 func TestMobileOmitsAnUnsetLastSync(t *testing.T) {
-	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
+	t.Setenv("BRAINHYDRA_CONFIG_DIR", t.TempDir())
 	root := t.TempDir()
 	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module demo\n"), 0o644); err != nil {
 		t.Fatal(err)
@@ -608,7 +630,7 @@ func TestMobileOmitsAnUnsetLastSync(t *testing.T) {
 }
 
 func TestCrossOriginWritesAreRefused(t *testing.T) {
-	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
+	t.Setenv("BRAINHYDRA_CONFIG_DIR", t.TempDir())
 	dashboard := New()
 	defer dashboard.Close()
 	request := httptest.NewRequest(http.MethodPost, "http://127.0.0.1/api/project", strings.NewReader(`{"path":"."}`))
@@ -665,4 +687,70 @@ func postJSON(t *testing.T, url string, body any) map[string]any {
 		t.Fatal(err)
 	}
 	return value
+}
+
+func TestDetachWithPathForgetsOnlyThatProject(t *testing.T) {
+	t.Setenv("BRAINHYDRA_CONFIG_DIR", t.TempDir())
+	t.Setenv("BRAINHYDRA_NO_SPAWN", "1")
+	first, second := t.TempDir(), t.TempDir()
+	for _, root := range []string{first, second} {
+		if _, err := engine.Install(root, filepath.Join(root, "brainhydra")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := config.Load()
+	cfg.Remember(first, "First")
+	cfg.Remember(second, "Second")
+	if err := cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	dashboard := New()
+	defer dashboard.Close()
+	dashboard.Resume()
+	request := httptest.NewRequest(http.MethodPost, "/api/detach", strings.NewReader(`{"path":`+strconv.Quote(first)+`}`))
+	request.Host = "127.0.0.1"
+	recorder := httptest.NewRecorder()
+	dashboard.Handler().ServeHTTP(recorder, request)
+	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `"detached"`) {
+		t.Fatalf("detach = %d %s", recorder.Code, recorder.Body)
+	}
+	status := dashboard.snapshot()
+	if status.WatchingCount != 1 || len(status.Projects) != 1 || status.Projects[0].Path != second {
+		t.Fatalf("after detach: watching %d, projects %+v", status.WatchingCount, status.Projects)
+	}
+	if saved := config.Load().Projects; len(saved) != 1 || saved[0].Path != second {
+		t.Fatalf("saved projects = %+v", saved)
+	}
+}
+
+func TestForgetMatchesPathsCaseInsensitivelyOnWindows(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("paths are case-sensitive here")
+	}
+	t.Setenv("BRAINHYDRA_CONFIG_DIR", t.TempDir())
+	t.Setenv("BRAINHYDRA_NO_SPAWN", "1")
+	root := t.TempDir()
+	if _, err := engine.Install(root, filepath.Join(root, "brainhydra")); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Load()
+	cfg.Remember(root, "Demo")
+	if err := cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	dashboard := New()
+	defer dashboard.Close()
+	dashboard.Resume()
+	if dashboard.snapshot().WatchingCount != 1 {
+		t.Fatal("project is not being watched")
+	}
+	if _, err := dashboard.Forget(strings.ToUpper(root)); err != nil {
+		t.Fatal(err)
+	}
+	if got := dashboard.snapshot().WatchingCount; got != 0 {
+		t.Fatalf("watcher survived a differently cased Forget: %d", got)
+	}
+	if saved := config.Load().Projects; len(saved) != 0 {
+		t.Fatalf("project still remembered: %+v", saved)
+	}
 }

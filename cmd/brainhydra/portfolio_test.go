@@ -7,9 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"lore/internal/config"
-	"lore/internal/engine"
-	"lore/internal/portfolio"
+	"brainhydra/internal/bank"
+	"brainhydra/internal/config"
+	"brainhydra/internal/engine"
+	"brainhydra/internal/portfolio"
 )
 
 func portfolioTestProject(t *testing.T, name, memory string) string {
@@ -18,12 +19,12 @@ func portfolioTestProject(t *testing.T, name, memory string) string {
 	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module "+name+"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := engine.Install(root, filepath.Join(root, "lore")); err != nil {
+	if _, err := engine.Install(root, filepath.Join(root, "brainhydra")); err != nil {
 		t.Fatal(err)
 	}
 	// Add a line outside the managed block so the search has a unique marker
 	// without disturbing the generated memory.
-	file := filepath.Join(root, "wiki.md")
+	file := filepath.Join(root, bank.WikiFile)
 	f, err := os.OpenFile(file, os.O_APPEND|os.O_WRONLY, 0o644)
 	if err != nil {
 		t.Fatal(err)
@@ -39,12 +40,12 @@ func portfolioTestProject(t *testing.T, name, memory string) string {
 }
 
 func TestPortfolioSearchKeepsProjectsSeparate(t *testing.T) {
-	t.Setenv("LORE_NO_SPAWN", "1")
-	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
-	t.Setenv("LORE_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
-	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
-	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
-	t.Setenv("LORE_GEMINI_DIR", filepath.Join(t.TempDir(), "gemini"))
+	t.Setenv("BRAINHYDRA_NO_SPAWN", "1")
+	t.Setenv("BRAINHYDRA_CONFIG_DIR", t.TempDir())
+	t.Setenv("BRAINHYDRA_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
+	t.Setenv("BRAINHYDRA_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
+	t.Setenv("BRAINHYDRA_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
+	t.Setenv("BRAINHYDRA_GEMINI_DIR", filepath.Join(t.TempDir(), "gemini"))
 
 	alpha := portfolioTestProject(t, "alpha", "alpha-only-marker")
 	beta := portfolioTestProject(t, "beta", "beta-only-marker")
@@ -71,7 +72,7 @@ func TestPortfolioSearchKeepsProjectsSeparate(t *testing.T) {
 }
 
 func TestPortfolioSearchSkipsUninitializedProject(t *testing.T) {
-	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
+	t.Setenv("BRAINHYDRA_CONFIG_DIR", t.TempDir())
 	plain := t.TempDir()
 	projects := []config.Project{{Name: "Plain", Path: plain}}
 	hits := portfolioSearch(projects, "anything", 5)
@@ -84,13 +85,13 @@ func TestPortfolioSearchSkipsUninitializedProject(t *testing.T) {
 }
 
 func TestPortfolioSearchReportsCorruptState(t *testing.T) {
-	t.Setenv("LORE_NO_SPAWN", "1")
-	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
-	t.Setenv("LORE_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
-	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
-	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
+	t.Setenv("BRAINHYDRA_NO_SPAWN", "1")
+	t.Setenv("BRAINHYDRA_CONFIG_DIR", t.TempDir())
+	t.Setenv("BRAINHYDRA_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
+	t.Setenv("BRAINHYDRA_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
+	t.Setenv("BRAINHYDRA_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
 	root := portfolioTestProject(t, "broken", "a searchable marker")
-	if err := os.WriteFile(filepath.Join(root, ".lore", "state.json"), []byte("{not json"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, ".brainhydra", "state.json"), []byte("{not json"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	hits := portfolioSearch([]config.Project{{Name: "Broken", Path: root}}, "searchable", 5)
@@ -106,18 +107,18 @@ func TestPortfolioSearchReportsCorruptState(t *testing.T) {
 }
 
 func TestProjectEntryReportsFreshnessAndConflicts(t *testing.T) {
-	t.Setenv("LORE_NO_SPAWN", "1")
-	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
-	t.Setenv("LORE_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
-	t.Setenv("LORE_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
-	t.Setenv("LORE_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
-	t.Setenv("LORE_GEMINI_DIR", filepath.Join(t.TempDir(), "gemini"))
+	t.Setenv("BRAINHYDRA_NO_SPAWN", "1")
+	t.Setenv("BRAINHYDRA_CONFIG_DIR", t.TempDir())
+	t.Setenv("BRAINHYDRA_CLAUDE_DIR", filepath.Join(t.TempDir(), "claude"))
+	t.Setenv("BRAINHYDRA_CODEX_DIR", filepath.Join(t.TempDir(), "codex"))
+	t.Setenv("BRAINHYDRA_FREEBUFF_DIR", filepath.Join(t.TempDir(), "freebuff"))
+	t.Setenv("BRAINHYDRA_GEMINI_DIR", filepath.Join(t.TempDir(), "gemini"))
 
 	root := portfolioTestProject(t, "demo", "a decision")
-	if err := os.MkdirAll(filepath.Join(root, ".lore", "conflicts"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, ".brainhydra", "conflicts"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, ".lore", "conflicts", "AGENTS.md.1.md"), []byte("old"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, ".brainhydra", "conflicts", "AGENTS.md.1.md"), []byte("old"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	entry := portfolio.EntryFor(config.Project{Name: "Demo", Path: root})
@@ -136,7 +137,7 @@ func TestProjectEntryReportsFreshnessAndConflicts(t *testing.T) {
 }
 
 func TestPruneMissingProjects(t *testing.T) {
-	t.Setenv("LORE_CONFIG_DIR", t.TempDir())
+	t.Setenv("BRAINHYDRA_CONFIG_DIR", t.TempDir())
 	keep := t.TempDir()
 	gone := filepath.Join(t.TempDir(), "gone")
 	cfg := config.Load()

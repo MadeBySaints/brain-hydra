@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"lore/internal/bank"
-	"lore/internal/project"
-	"lore/internal/state"
-	"lore/internal/transcripts"
+	"brainhydra/internal/bank"
+	"brainhydra/internal/project"
+	"brainhydra/internal/state"
+	"brainhydra/internal/transcripts"
 )
 
 var update = flag.Bool("update", false, "rewrite testdata goldens")
@@ -263,18 +263,40 @@ func TestWikiPinsTheLatestHandoff(t *testing.T) {
 	if !strings.Contains(docs.Wiki, "Run the Windows installer") {
 		t.Fatalf("handoff details missing:\n%s", docs.Wiki)
 	}
-	if !strings.Contains(docs.Agent, "Where we left off") {
-		t.Fatalf("agent block has no handoff:\n%s", docs.Agent)
+	if strings.Contains(docs.Agent, "Where we left off") {
+		t.Fatalf("the committed agent block must not carry the handoff:\n%s", docs.Agent)
+	}
+}
+
+func TestAgentBlockIsSmallAndPortable(t *testing.T) {
+	st, snap, now := sample()
+	docs, err := Bank("/home/dev/demo", st, snap, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The generated body plus the one-line managed signature stays within 12 lines.
+	if lines := strings.Count(bank.MarkManaged(docs.Agent), "\n") + 1; lines > 12 {
+		t.Fatalf("agent block is %d lines, want at most 12:\n%s", lines, docs.Agent)
+	}
+	for _, want := range []string{".brainhydra/wiki.md", ".brainhydra/index.md", "remember", "handoff", "search", "context"} {
+		if !strings.Contains(docs.Agent, want) {
+			t.Fatalf("agent block does not mention %q:\n%s", want, docs.Agent)
+		}
+	}
+	for _, bad := range []string{"/home/", "/Users/", `C:\`, "/demo"} {
+		if strings.Contains(docs.Agent, bad) {
+			t.Fatalf("agent block contains the absolute path %q:\n%s", bad, docs.Agent)
+		}
 	}
 }
 
 func TestPromptUsesTheAbsoluteExecutableWhenKnown(t *testing.T) {
-	prompt := Prompt("/home/dev/demo", `/opt/lore/lore`)
-	if !strings.Contains(prompt, "`/opt/lore/lore remember") {
+	prompt := Prompt("/home/dev/demo", `/opt/brainhydra/brainhydra`)
+	if !strings.Contains(prompt, "`/opt/brainhydra/brainhydra remember") {
 		t.Fatalf("prompt does not name the executable:\n%s", prompt)
 	}
-	if !strings.Contains(Prompt("/home/dev/demo"), "`lore remember") {
-		t.Fatal("prompt without an executable should fall back to lore")
+	if !strings.Contains(Prompt("/home/dev/demo"), "`brainhydra remember") {
+		t.Fatal("prompt without an executable should fall back to brainhydra")
 	}
 }
 

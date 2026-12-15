@@ -8,7 +8,7 @@ import (
 	"syscall"
 )
 
-// Run keeps Lore serving until the process is interrupted. Other platforms have
+// Run keeps BrainHydra serving until the process is interrupted. Other platforms have
 // no notification area, so there is no icon to wait on.
 func Run(cfg Config) error {
 	stop := make(chan os.Signal, 1)

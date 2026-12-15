@@ -10,7 +10,7 @@ import (
 )
 
 func TestLockIsExclusiveAndReleaseUnblocks(t *testing.T) {
-	path := filepath.Join(t.TempDir(), ".lore", "sync.lock")
+	path := filepath.Join(t.TempDir(), ".brainhydra", "sync.lock")
 	first, err := Acquire(path)
 	if err != nil {
 		t.Fatal(err)
@@ -40,7 +40,7 @@ func TestLockBreaksAStaleFile(t *testing.T) {
 	}
 	lock, err := Acquire(path)
 	if err != nil {
-		t.Fatalf("a stale lock blocked Lore forever: %v", err)
+		t.Fatalf("a stale lock blocked BrainHydra forever: %v", err)
 	}
 	lock.Release()
 }

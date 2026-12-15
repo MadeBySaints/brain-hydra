@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"lore/internal/state"
-	"lore/internal/version"
+	"brainhydra/internal/state"
+	"brainhydra/internal/version"
 )
 
 // mobileHandoff is the newest handoff as the read-only mobile view shows it.
@@ -63,7 +63,7 @@ func (s *Server) handleMobile(w http.ResponseWriter, r *http.Request) {
 		Notes:    snap.Status.Notes,
 	}
 	if payload.Name == "" {
-		payload.Name = "Lore"
+		payload.Name = "BrainHydra"
 	}
 	if !snap.Status.LastSync.IsZero() {
 		last := snap.Status.LastSync

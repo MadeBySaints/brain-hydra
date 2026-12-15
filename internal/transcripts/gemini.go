@@ -19,7 +19,7 @@ type geminiSource struct{}
 func (geminiSource) Name() string { return "gemini" }
 
 func geminiRoot() string {
-	if dir := os.Getenv("LORE_GEMINI_DIR"); dir != "" {
+	if dir := os.Getenv("BRAINHYDRA_GEMINI_DIR"); dir != "" {
 		return dir
 	}
 	if dir := os.Getenv("GEMINI_DIR"); dir != "" {

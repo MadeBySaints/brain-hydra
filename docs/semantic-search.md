@@ -1,13 +1,13 @@
 # Evaluate local semantic search
 
-**Decision: keep keyword search for 1.0.x.** Local embeddings are feasible on
+**Decision: keep keyword search.** Local embeddings are feasible on
 this machine, but they did not beat BM25 on the real memory bank (they were
 worse on the current snapshot), and they add a 621 MB model plus a running
 Ollama service to a tool that currently searches in under 30 ms with no daemon.
 
 ## What was measured
 
-The corpus was this project's real `.lore/state.json`: 11 notes and 18 session
+The corpus was this project's real `.brainhydra/state.json`: 11 notes and 18 session
 digests (title, asks, outcome and touched files), 29 documents in total. Queries
 were paraphrases with a known target document, so exact keywords were not always
 present:
@@ -32,7 +32,7 @@ There is no net quality win to justify the cost.
 
 | | Keyword search (shipped) | Local embeddings (evaluated) |
 | --- | --- | --- |
-| End-to-end command | 17–29 ms median 18 ms | not wired into Lore |
+| End-to-end command | 17–29 ms median 18 ms | not wired into BrainHydra |
 | Query after warm-up | — | 29–48 ms; 0.9–1.2 s when Ollama unloads |
 | Build the corpus | none | 0.7–1.6 s for 29 documents |
 | Index size | none (scans state) | 89 KB for 29 docs at 768 dimensions; roughly 30 MB for 10,000 docs |
@@ -57,7 +57,7 @@ a second service.
 - User reports show repeated "I know it is in there" misses that a keyword
   cannot fix.
 - A small embedding model can be bundled under roughly 100 MB and run in-process
-  (`modernc.org/sqlite` already keeps Lore dependency-light), removing the
+  (`modernc.org/sqlite` already keeps BrainHydra dependency-light), removing the
   Ollama requirement.
 - A larger evaluation with real user queries, not constructed targets, shows a
   meaningful top-3 gain.

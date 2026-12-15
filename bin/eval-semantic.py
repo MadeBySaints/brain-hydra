@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Compare BM25 with a local embedding model on a project's real memory.
 
-This is a development tool, not part of the Lore binary. It reads
-.lore/state.json and calls a local Ollama; no text leaves the machine. The
+This is a development tool, not part of the BrainHydra binary. It reads
+.brainhydra/state.json and calls a local Ollama; no text leaves the machine. The
 queries and targets below are the small evaluation set documented in
 docs/semantic-search.md.
 
@@ -99,12 +99,12 @@ def cosine(a, b):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--project", default=".", help="project root with .lore/state.json")
+    parser.add_argument("--project", default=".", help="project root with .brainhydra/state.json")
     parser.add_argument("--model", default="embeddinggemma:latest", help="Ollama embedding model")
     parser.add_argument("--ollama", default="http://127.0.0.1:11434", help="Ollama base URL")
     args = parser.parse_args()
 
-    state_path = os.path.join(args.project, ".lore", "state.json")
+    state_path = os.path.join(args.project, ".brainhydra", "state.json")
     with open(state_path, encoding="utf-8") as handle:
         state = json.load(handle)
     docs = documents(state)

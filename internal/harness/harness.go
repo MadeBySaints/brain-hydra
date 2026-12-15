@@ -1,5 +1,6 @@
-// Package harness installs Lore's agent integrations: Claude Code lifecycle
-// hooks and the Freebuff MCP registration.
+// Package harness installs BrainHydra's agent integrations (Claude Code
+// lifecycle hooks, the MCP registrations, the managed .gitignore block) and
+// declares every project file BrainHydra may write; see Footprint.
 package harness
 
 import (
@@ -9,36 +10,46 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
-	"lore/internal/bank"
-	"lore/internal/fsutil"
+	"brainhydra/internal/bank"
+	"brainhydra/internal/fsutil"
 )
 
 var claudeEvents = []string{"SessionStart", "UserPromptSubmit", "Stop", "PreCompact", "SessionEnd"}
 
-// ClaudeEvents is the lifecycle set Lore manages. Doctor uses it to name a
+// ClaudeEvents is the lifecycle set BrainHydra manages. Doctor uses it to name a
 // partial install instead of only saying the hooks are off.
 func ClaudeEvents() []string { return append([]string{}, claudeEvents...) }
 
+// Project-relative paths of the integration configs BrainHydra edits.
+const (
+	ClaudeSettingsRel = ".claude/settings.local.json"
+	ClaudeMCPRel      = ".mcp.json"
+	FreebuffMCPRel    = ".agents/mcp.json"
+
+	GitignoreStart = "# brainhydra:start"
+	GitignoreEnd   = "# brainhydra:end"
+)
+
 func claudeSettings(root string) string {
-	return filepath.Join(root, ".claude", "settings.local.json")
+	return filepath.Join(root, filepath.FromSlash(ClaudeSettingsRel))
 }
 
 func freebuffConfig(root string) string {
-	return filepath.Join(root, ".agents", "mcp.json")
+	return filepath.Join(root, filepath.FromSlash(FreebuffMCPRel))
 }
 
 func claudeMCPConfig(root string) string {
-	return filepath.Join(root, ".mcp.json")
+	return filepath.Join(root, filepath.FromSlash(ClaudeMCPRel))
 }
 
-// InstallClaude merges Lore's hooks into .claude/settings.local.json, keeping
-// every unrelated hook and setting. It replaces earlier Lore hooks in place.
+// InstallClaude merges BrainHydra's hooks into .claude/settings.local.json, keeping
+// every unrelated hook and setting. It replaces earlier BrainHydra hooks in place.
 func InstallClaude(root, exe string) (bool, error) {
 	path := claudeSettings(root)
 	settings := map[string]any{}
-	if raw, err := os.ReadFile(path); err == nil && len(bytes.TrimSpace(raw)) > 0 {
+	if raw, err := os.ReadFile(path); err == nil && len(bytes.TrimSpace(StripBOM(raw))) > 0 {
+		raw = StripBOM(raw)
 		dec := json.NewDecoder(bytes.NewReader(raw))
 		dec.UseNumber()
 		if err := dec.Decode(&settings); err != nil {
@@ -64,7 +75,7 @@ func InstallClaude(root, exe string) (bool, error) {
 			inner, _ := groupMap["hooks"].([]any)
 			sub := make([]any, 0, len(inner))
 			for _, handler := range inner {
-				if !isLoreHandler(handler) {
+				if !isBrainHydraHandler(handler) {
 					sub = append(sub, handler)
 				}
 			}
@@ -74,7 +85,7 @@ func InstallClaude(root, exe string) (bool, error) {
 			groupMap["hooks"] = sub
 			kept = append(kept, groupMap)
 		}
-		kept = append(kept, map[string]any{"hooks": []any{loreHandler(root, exe, event)}})
+		kept = append(kept, map[string]any{"hooks": []any{brainhydraHandler(root, exe, event)}})
 		hooks[event] = kept
 	}
 
@@ -82,26 +93,26 @@ func InstallClaude(root, exe string) (bool, error) {
 	if bytes.Equal(before, after) {
 		return false, nil
 	}
-	out, err := json.MarshalIndent(settings, "", "  ")
+	out, err := marshalJSON(settings)
 	if err != nil {
 		return false, err
 	}
-	return true, fsutil.Write(path, append(out, '\n'))
+	return true, fsutil.Write(path, out)
 }
 
-func loreHandler(root, exe, event string) map[string]any {
+func brainhydraHandler(root, exe, event string) map[string]any {
 	return map[string]any{
 		"type":          "command",
 		"command":       exe,
 		"args":          []any{"hook", "--project", root, "--event", event},
 		"timeout":       20,
-		"statusMessage": "Lore memory",
+		"statusMessage": "BrainHydra memory",
 	}
 }
 
-// isLoreHandler recognizes only Lore's own hook shape, so a different tool
+// isBrainHydraHandler recognizes only BrainHydra's own hook shape, so a different tool
 // that happens to accept `hook --project` is never removed on reconnect.
-func isLoreHandler(value any) bool {
+func isBrainHydraHandler(value any) bool {
 	handler, ok := value.(map[string]any)
 	if !ok {
 		return false
@@ -110,21 +121,21 @@ func isLoreHandler(value any) bool {
 	if len(args) < 2 || fmt.Sprint(args[0]) != "hook" || fmt.Sprint(args[1]) != "--project" {
 		return false
 	}
-	if command, _ := handler["command"].(string); strings.Contains(strings.ToLower(filepath.Base(command)), "lore") {
+	if command, _ := handler["command"].(string); strings.Contains(strings.ToLower(filepath.Base(command)), "brainhydra") {
 		return true
 	}
 	status, _ := handler["statusMessage"].(string)
-	return strings.HasPrefix(status, "Lore")
+	return strings.HasPrefix(status, "BrainHydra")
 }
 
-// InstallClaudeMCP registers Lore's MCP server in the project .mcp.json, which
-// Claude Code reads. Without it the session prompt names lore_context and
-// lore_search but Claude has no way to call them. Existing servers are kept.
+// InstallClaudeMCP registers BrainHydra's MCP server in the project .mcp.json, which
+// Claude Code reads. Without it the session prompt names context and
+// search but Claude has no way to call them. Existing servers are kept.
 func InstallClaudeMCP(root, exe string) (bool, error) {
 	return installMCPServer(claudeMCPConfig(root), root, exe)
 }
 
-// InstallFreebuff registers Lore's MCP server in .agents/mcp.json, the
+// InstallFreebuff registers BrainHydra's MCP server in .agents/mcp.json, the
 // project file Freebuff reads for MCP servers. Existing servers are kept.
 func InstallFreebuff(root, exe string) (bool, error) {
 	return installMCPServer(freebuffConfig(root), root, exe)
@@ -132,7 +143,8 @@ func InstallFreebuff(root, exe string) (bool, error) {
 
 func installMCPServer(path, root, exe string) (bool, error) {
 	config := map[string]any{}
-	if raw, err := os.ReadFile(path); err == nil && len(bytes.TrimSpace(raw)) > 0 {
+	if raw, err := os.ReadFile(path); err == nil && len(bytes.TrimSpace(StripBOM(raw))) > 0 {
+		raw = StripBOM(raw)
 		dec := json.NewDecoder(bytes.NewReader(raw))
 		dec.UseNumber()
 		if err := dec.Decode(&config); err != nil {
@@ -145,7 +157,7 @@ func installMCPServer(path, root, exe string) (bool, error) {
 		servers = map[string]any{}
 		config["mcpServers"] = servers
 	}
-	servers["lore"] = map[string]any{
+	servers["brainhydra"] = map[string]any{
 		"command": exe,
 		"args":    []any{"mcp", "--project", root},
 	}
@@ -153,32 +165,55 @@ func installMCPServer(path, root, exe string) (bool, error) {
 	if bytes.Equal(before, after) {
 		return false, nil
 	}
-	out, err := json.MarshalIndent(config, "", "  ")
+	out, err := marshalJSON(config)
 	if err != nil {
 		return false, err
 	}
-	return true, fsutil.Write(path, append(out, '\n'))
+	return true, fsutil.Write(path, out)
 }
 
-// EnsureGitignore keeps Lore's bookkeeping and local Claude settings out of
-// version control without touching the rest of the file.
+// GitignoreBlock is the managed .gitignore section. Everything BrainHydra keeps
+// in .brainhydra is local except the two memory files meant to be committed,
+// and the integration configs name this machine's executable and paths.
+func GitignoreBlock() string {
+	return strings.Join([]string{
+		GitignoreStart,
+		"/" + bank.Dir + "/*",
+		"!/" + bank.WikiFile,
+		"!/" + bank.IndexFile,
+		"/" + ClaudeSettingsRel,
+		"/" + ClaudeMCPRel,
+		"/" + FreebuffMCPRel,
+		GitignoreEnd,
+	}, "\n")
+}
+
+// EnsureGitignore keeps BrainHydra's local bookkeeping and integration configs
+// out of version control without touching the rest of the file.
 func EnsureGitignore(root string) (bool, error) {
 	path := filepath.Join(root, ".gitignore")
-	block := "# lore:start\n/.lore/\n.claude/settings.local.json\n/.mcp.json\n/.agents/mcp.json\n# lore:end"
 	raw, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
 		return false, err
 	}
 	text := string(raw)
-	start := strings.Index(text, "# lore:start")
-	end := strings.Index(text, "# lore:end")
+	eol := bank.DominantEOL(text)
+	block := bank.WithEOL(GitignoreBlock(), eol)
 	var next string
-	if start >= 0 && end > start {
-		next = text[:start] + block + text[end+len("# lore:end"):]
+	if start, end, ok := GitignoreSpan(text); ok {
+		next = text[:start] + block + text[end:]
+	} else if start, end, ok := strayGitignoreMarker(text); ok {
+		// A lone marker is a damaged block. Replace it and any of our own
+		// lines that follow it instead of appending a second block.
+		end = skipBlockLines(text, end)
+		next = text[:start] + block + eol + text[end:]
+		if end >= len(text) {
+			next = text[:start] + block + eol
+		}
 	} else if strings.TrimSpace(text) == "" {
-		next = block + "\n"
+		next = block + eol
 	} else {
-		next = strings.TrimRight(text, "\n") + "\n\n" + block + "\n"
+		next = strings.TrimRight(text, "\r\n") + eol + eol + block + eol
 	}
 	if next == text {
 		return false, nil
@@ -186,192 +221,28 @@ func EnsureGitignore(root string) (bool, error) {
 	return true, fsutil.WriteString(path, next)
 }
 
-// InstructionTarget is a project file another agent reads at startup.
-var instructionTargets = []struct {
-	Rel  string
-	Head string
-}{
-	{Rel: "CLAUDE.md"},
-	{Rel: "GEMINI.md"},
-	{Rel: ".github/copilot-instructions.md"},
+// skipBlockLines advances past consecutive lines that are exactly lines of
+// BrainHydra's own block, starting at offset.
+func skipBlockLines(text string, offset int) int {
+	own := map[string]bool{}
+	for _, line := range strings.Split(GitignoreBlock(), "\n") {
+		own[line] = true
+	}
+	for offset < len(text) {
+		lineEnd := strings.IndexByte(text[offset:], '\n')
+		next := len(text)
+		if lineEnd >= 0 {
+			next = offset + lineEnd + 1
+		}
+		if !own[strings.TrimSpace(text[offset:next])] {
+			break
+		}
+		offset = next
+	}
+	return offset
 }
 
-// Legacy Cursor target. Cursor support was removed in December 2026; install and
-// doctor --fix delete the managed block Lore wrote there so an existing project
-// stops carrying an instruction file for an agent Lore does not support. User
-// text outside the block, including their own Cursor rules, is never touched.
-const legacyCursorRel = ".cursor/rules/lore.mdc"
-
-const legacyCursorHead = "---\ndescription: Lore project memory\nalwaysApply: true\n---\n"
-
-// HasLegacyInstructionTarget reports whether a project still carries the old
-// Cursor instruction file with a Lore-managed block. It lets doctor warn before
-// --fix removes it.
-func HasLegacyInstructionTarget(root string) bool {
-	path := filepath.Join(root, filepath.FromSlash(legacyCursorRel))
-	raw, err := os.ReadFile(path)
-	if err != nil {
-		return false
-	}
-	block, ok := bank.ExtractBlock(string(raw))
-	return ok && bank.GeneratedBlock(block)
-}
-
-// RemoveLegacyInstructionTargets deletes Lore's old Cursor block. A block whose
-// recorded hash is missing or different is copied to .lore/conflicts first,
-// because without a hash Lore cannot prove the text is its own. It returns the
-// targets it removed from the project.
-func RemoveLegacyInstructionTargets(root string) ([]string, error) {
-	path := filepath.Join(root, filepath.FromSlash(legacyCursorRel))
-	raw, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	text := string(raw)
-	block, ok := bank.ExtractBlock(text)
-	if !ok || !bank.GeneratedBlock(block) {
-		return nil, nil
-	}
-	hashes := instructionBlockHashes(root)
-	expected := hashes[legacyCursorRel]
-	if expected == "" || bank.Hash(block) != expected {
-		if err := preserveBlock(root, legacyCursorRel, block); err != nil {
-			return nil, err
-		}
-	}
-	if _, changed, err := bank.RemoveBlock(path, expected); err != nil {
-		return nil, err
-	} else if !changed {
-		return nil, nil
-	}
-	// Lore created this file with its MDC frontmatter. If the block was the
-	// only content, remove the file and then any folder that became empty.
-	if remaining, err := os.ReadFile(path); err == nil && strings.TrimSpace(string(remaining)) == strings.TrimSpace(legacyCursorHead) {
-		if err := os.Remove(path); err != nil {
-			return nil, err
-		}
-	}
-	for _, dir := range []string{
-		filepath.Join(root, ".cursor", "rules"),
-		filepath.Join(root, ".cursor"),
-	} {
-		_ = os.Remove(dir) // only succeeds while empty
-	}
-	if expected != "" || len(hashes) > 0 {
-		delete(hashes, legacyCursorRel)
-		if err := writeInstructionBlockHashes(root, hashes); err != nil {
-			return nil, err
-		}
-	}
-	return []string{legacyCursorRel}, nil
-}
-
-// InstallInstructionTargets writes the portable memory prompt into the files
-// other agents read. It preserves every byte outside the lore markers and is
-// idempotent. AGENTS.md is handled by the bank, not here.
-func InstallInstructionTargets(root, body string) ([]string, error) {
-	var changed []string
-	body = bank.MarkManaged("<!-- lore:start -->\n" + strings.TrimSpace(body) + "\n<!-- lore:end -->")
-	hashes := instructionBlockHashes(root)
-	hashesChanged := false
-	for _, target := range instructionTargets {
-		path := filepath.Join(root, filepath.FromSlash(target.Rel))
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			return changed, err
-		}
-		if target.Head != "" {
-			if _, err := os.Stat(path); os.IsNotExist(err) {
-				if err := fsutil.WriteString(path, target.Head); err != nil {
-					return changed, err
-				}
-			}
-		}
-		if raw, err := os.ReadFile(path); err == nil {
-			oldBlock, _, _, ok := bank.SelectBlockAny(string(raw), hashes[target.Rel])
-			if !ok {
-				oldBlock, ok = bank.ExtractBlock(string(raw))
-			}
-			// A target may already contain a marker pair that Lore did not
-			// generate, or the hash file may have been deleted. Preserve that
-			// block before replacing it so a first install cannot discard prose.
-			if ok && hashes[target.Rel] != bank.Hash(oldBlock) {
-				if err := preserveBlock(root, target.Rel, oldBlock); err != nil {
-					return changed, err
-				}
-			}
-		}
-		didChange, err := bank.SetBlockExpectedAny(path, body, hashes[target.Rel])
-		if err != nil {
-			return changed, err
-		}
-		if didChange {
-			changed = append(changed, target.Rel)
-		}
-		if hashes[target.Rel] != bank.Hash(body) {
-			hashes[target.Rel] = bank.Hash(body)
-			hashesChanged = true
-		}
-	}
-	if hashesChanged {
-		if err := writeInstructionBlockHashes(root, hashes); err != nil {
-			return changed, err
-		}
-	}
-	return changed, nil
-}
-
-// MissingInstructionTargets names targets without a managed block. Doctor
-// reports them without silently recreating them.
-func MissingInstructionTargets(root string) []string {
-	var missing []string
-	for _, target := range instructionTargets {
-		raw, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(target.Rel)))
-		if err != nil {
-			missing = append(missing, target.Rel)
-			continue
-		}
-		if block, ok := bank.ExtractBlock(string(raw)); !ok || !bank.GeneratedBlock(block) {
-			missing = append(missing, target.Rel)
-		}
-	}
-	return missing
-}
-
-func instructionHashPath(root string) string {
-	return filepath.Join(root, ".lore", "instruction-blocks.json")
-}
-
-func instructionBlockHashes(root string) map[string]string {
-	hashes := map[string]string{}
-	raw, err := os.ReadFile(instructionHashPath(root))
-	if err == nil {
-		_ = json.Unmarshal(raw, &hashes)
-	}
-	return hashes
-}
-
-func writeInstructionBlockHashes(root string, hashes map[string]string) error {
-	raw, err := json.MarshalIndent(hashes, "", "  ")
-	if err != nil {
-		return err
-	}
-	return fsutil.Write(instructionHashPath(root), append(raw, '\n'))
-}
-
-func preserveBlock(root, rel, block string) error {
-	dir := filepath.Join(root, ".lore", "conflicts")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return err
-	}
-	safe := strings.NewReplacer("/", "_", "\\", "_", ":", "_").Replace(rel)
-	name := fmt.Sprintf("%s.%s.md", safe, time.Now().Format("20060102-150405.000000000"))
-	return fsutil.WriteString(filepath.Join(dir, name), strings.TrimSpace(block)+"\n")
-}
-
-// ClaudeHookInfo returns how many lifecycle events have a Lore handler and the
+// ClaudeHookInfo returns how many lifecycle events have a BrainHydra handler and the
 // command paths those handlers name. Shape alone is not enough: a moved or
 // deleted executable must not look healthy.
 func ClaudeHookInfo(root string) (events int, commands []string) {
@@ -380,7 +251,7 @@ func ClaudeHookInfo(root string) (events int, commands []string) {
 		return 0, nil
 	}
 	var settings map[string]any
-	if json.Unmarshal(raw, &settings) != nil {
+	if json.Unmarshal(StripBOM(raw), &settings) != nil {
 		return 0, nil
 	}
 	hooks, _ := settings["hooks"].(map[string]any)
@@ -391,7 +262,7 @@ func ClaudeHookInfo(root string) (events int, commands []string) {
 			groupMap, _ := group.(map[string]any)
 			inner, _ := groupMap["hooks"].([]any)
 			for _, handler := range inner {
-				if !isLoreHandler(handler) {
+				if !isBrainHydraHandler(handler) {
 					continue
 				}
 				// A handler without a command cannot run. Counting it as
@@ -411,7 +282,7 @@ func ClaudeHookInfo(root string) (events int, commands []string) {
 	return events, commands
 }
 
-// ClaudeInstalled reports whether every Lore lifecycle hook is present and its
+// ClaudeInstalled reports whether every BrainHydra lifecycle hook is present and its
 // executable still exists.
 func ClaudeInstalled(root string) bool {
 	events, commands := ClaudeHookInfo(root)
@@ -426,12 +297,12 @@ func ClaudeInstalled(root string) bool {
 	return true
 }
 
-// ClaudeMCPInstalled reports whether Lore's MCP server is in .mcp.json.
+// ClaudeMCPInstalled reports whether BrainHydra's MCP server is in .mcp.json.
 func ClaudeMCPInstalled(root string) bool {
 	return mcpInstalled(claudeMCPConfig(root))
 }
 
-// FreebuffInstalled reports whether Lore's MCP server is registered.
+// FreebuffInstalled reports whether BrainHydra's MCP server is registered.
 func FreebuffInstalled(root string) bool {
 	return mcpInstalled(freebuffConfig(root))
 }
@@ -442,10 +313,10 @@ func mcpInstalled(path string) bool {
 		return false
 	}
 	var config map[string]any
-	if json.Unmarshal(raw, &config) != nil {
+	if json.Unmarshal(StripBOM(raw), &config) != nil {
 		return false
 	}
 	servers, _ := config["mcpServers"].(map[string]any)
-	_, ok := servers["lore"]
+	_, ok := servers["brainhydra"]
 	return ok
 }

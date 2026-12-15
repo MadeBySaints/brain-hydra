@@ -76,3 +76,11 @@ func TestRecentCommitsReadsGitHistory(t *testing.T) {
 		t.Fatal("a fresh session was not linked to its commit")
 	}
 }
+
+func TestMatchCommitIgnoresCommitsThatOnlyCarryMemoryFiles(t *testing.T) {
+	end := time.Date(2026, 11, 29, 10, 0, 0, 0, time.UTC)
+	commits := []Commit{{Hash: "5555555eeee", When: end.Add(time.Minute), Files: []string{".brainhydra/wiki.md"}}}
+	if got := MatchCommit(end, end, []string{".brainhydra/wiki.md"}, commits); got != "" {
+		t.Fatalf("a memory-only commit matched: %q", got)
+	}
+}

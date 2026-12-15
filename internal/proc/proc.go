@@ -1,4 +1,4 @@
-// Package proc starts detached Lore work and opens URLs.
+// Package proc starts detached BrainHydra work and opens URLs.
 package proc
 
 import (

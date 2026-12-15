@@ -5,10 +5,10 @@ import (
 	"os"
 	"strings"
 
-	"lore/internal/archive"
+	"brainhydra/internal/archive"
 )
 
-// SearchArchive ranks the session digests in a Lore memory archive. It is the
+// SearchArchive ranks the session digests in a BrainHydra memory archive. It is the
 // read-only counterpart to importing the archive into a scratch project: a
 // pruned digest stays findable without putting it back into state.
 func SearchArchive(path, rawQuery string, limit int) string {

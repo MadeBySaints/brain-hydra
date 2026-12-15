@@ -1,4 +1,4 @@
-// Package portfolio builds the read-only view of the projects Lore has attached
+// Package portfolio builds the read-only view of the projects BrainHydra has attached
 // to. It reads each project's own memory and state; it never opens a provider
 // transcript and never crosses a project boundary.
 package portfolio
@@ -7,9 +7,9 @@ import (
 	"os"
 	"time"
 
-	"lore/internal/bank"
-	"lore/internal/config"
-	"lore/internal/engine"
+	"brainhydra/internal/bank"
+	"brainhydra/internal/config"
+	"brainhydra/internal/engine"
 )
 
 // Entry is one attached project's health and freshness.
@@ -47,7 +47,7 @@ func EntryFor(project config.Project) Entry {
 	}
 	entry.Resolved = root
 	if !Initialized(root) {
-		entry.Error = "no memory yet (run lore init)"
+		entry.Error = "no memory yet (run brainhydra init)"
 		return entry
 	}
 	status, inspectErr := engine.Inspect(root)
@@ -63,7 +63,7 @@ func EntryFor(project config.Project) Entry {
 	return entry
 }
 
-// Entries builds the list shown by `lore projects` and the dashboard.
+// Entries builds the list shown by `brainhydra projects` and the dashboard.
 func Entries(projects []config.Project) []Entry {
 	entries := make([]Entry, 0, len(projects))
 	for _, project := range projects {

@@ -1,9 +1,8 @@
-// Package state stores Lore's bookkeeping: which transcripts were read, the
+// Package state stores BrainHydra's bookkeeping: which transcripts were read, the
 // recorded notes, and the session digests rendered into the memory bank.
 //
-// The file is versioned. A newer Lore may write a schema this build does not
-// understand, so Load refuses it instead of silently overwriting notes; an
-// older file is migrated and copied to state.json.bak before it is rewritten.
+// The file is versioned. A file whose schema this build does not understand is
+// refused rather than silently overwritten.
 package state
 
 import (
@@ -16,20 +15,20 @@ import (
 	"strings"
 	"time"
 
-	"lore/internal/fsutil"
-	"lore/internal/transcripts"
+	"brainhydra/internal/fsutil"
+	"brainhydra/internal/transcripts"
 )
 
 // Version is the schema this build writes. Changing the shape of State means
-// bumping it and adding the conversion to migrate.
-const Version = 3
+// bumping it.
+const Version = 1
 
 // HandoffLimit is the number of briefings kept in state. The limit belongs to
 // state, not to an individual writer, so imports and normal handoffs cannot
 // disagree about when history is full.
 const HandoffLimit = 50
 
-// Note is something the user or an agent asked Lore to keep.
+// Note is something the user or an agent asked BrainHydra to keep.
 type Note struct {
 	At   time.Time `json:"at"`
 	Text string    `json:"text"`
@@ -85,7 +84,7 @@ func (r Retention) Validate() error {
 	return nil
 }
 
-// State is persisted in <root>/.lore/state.json.
+// State is persisted in <root>/.brainhydra/state.json.
 type State struct {
 	Version     int                          `json:"version"`
 	Notes       []Note                       `json:"notes"`
@@ -97,23 +96,19 @@ type State struct {
 	// rendered; the history stays searchable.
 	Handoffs  []Handoff   `json:"handoffs,omitempty"`
 	Forgotten []Forgotten `json:"forgotten,omitempty"`
-	// Blocks records the hash of the managed block Lore last wrote per file, so
-	// an edit made outside Lore can be preserved before it is replaced.
+	// Blocks records the hash of the managed block BrainHydra last wrote per file, so
+	// an edit made outside BrainHydra can be preserved before it is replaced.
 	Blocks map[string]string `json:"blocks,omitempty"`
 	// CommitScan is when git was last asked to link sessions to commits, so a
 	// busy watcher does not run git log on every tick.
 	CommitScan time.Time `json:"commitScan,omitempty"`
 	// Retention is the project's explicit journal policy.
 	Retention Retention `json:"retention,omitempty"`
-
-	// needsBackup is set when Load had to migrate an older file, so Save keeps
-	// the original once before replacing it. It is not persisted.
-	needsBackup bool
 }
 
 // Path is the bookkeeping file for a project.
 func Path(root string) string {
-	return filepath.Join(root, ".lore", "state.json")
+	return filepath.Join(root, ".brainhydra", "state.json")
 }
 
 // Load reads a project's state, returning an empty one when it is missing. A
@@ -131,62 +126,38 @@ func Load(root string) (*State, error) {
 	var header struct {
 		Version int `json:"version"`
 	}
-	_ = json.Unmarshal(raw, &header) // an unversioned file is schema 0
-	if header.Version > Version {
+	_ = json.Unmarshal(raw, &header)
+	if header.Version != Version {
 		return &State{Version: Version}, fmt.Errorf(
-			"%s was written by a newer Lore (schema %d, this build reads %d); upgrade Lore or move the file aside",
+			"%s has schema %d but this build reads %d; use a matching BrainHydra or move the file aside",
 			path, header.Version, Version)
 	}
 	s := &State{}
 	if err := json.Unmarshal(raw, s); err != nil {
 		return s, fmt.Errorf("%s is unreadable (%v); leaving it untouched", path, err)
 	}
-	s.migrate(header.Version)
-	s.needsBackup = header.Version < Version
-	s.Version = Version
-	return s, nil
-}
-
-// migrate brings an older schema forward. Schema 0 is a file written before the
-// version field existed; its keys are the same, so only the defaults are needed.
-func (s *State) migrate(from int) {
 	if s.Files == nil {
 		s.Files = map[string]transcripts.Stamp{}
 	}
 	if s.Blocks == nil {
 		s.Blocks = map[string]string{}
 	}
-	switch {
-	case from < 1:
-		// Nothing to convert: version 0 had the same field names for the
-		// fields that existed.
-	case from < 2:
-		// Schema 2 adds handoffs, forget tombstones and managed-block hashes;
-		// empty values are the correct defaults, and existing notes and
-		// sessions carry over unchanged.
-	case from < 3:
-		// Schema 3 adds an optional journal retention policy. The zero value
-		// is unlimited, which is what every older project had.
-	}
+	s.Version = Version
+	return s, nil
 }
 
-// Save writes the state atomically, keeping one backup of a file it migrated.
+// Save writes the state atomically.
 func (s *State) Save(root string) error {
 	s.Version = Version
+	if s.Files == nil {
+		s.Files = map[string]transcripts.Stamp{}
+	}
 	if s.Blocks == nil {
 		s.Blocks = map[string]string{}
 	}
 	out, err := json.MarshalIndent(s, "", " ")
 	if err != nil {
 		return err
-	}
-	if s.needsBackup {
-		if raw, readErr := os.ReadFile(Path(root)); readErr == nil {
-			if err := fsutil.Write(Path(root)+".bak", raw); err != nil {
-				return err
-			}
-		}
-		s.needsBackup = false
 	}
 	return fsutil.Write(Path(root), append(out, '\n'))
 }

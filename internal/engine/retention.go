@@ -7,11 +7,11 @@ import (
 	"strings"
 	"time"
 
-	"lore/internal/archive"
-	"lore/internal/bank"
-	"lore/internal/fsutil"
-	"lore/internal/state"
-	"lore/internal/transcripts"
+	"brainhydra/internal/archive"
+	"brainhydra/internal/bank"
+	"brainhydra/internal/fsutil"
+	"brainhydra/internal/state"
+	"brainhydra/internal/transcripts"
 )
 
 // PruneResult reports a deliberate archive-and-remove of old session digests.
@@ -51,7 +51,7 @@ func SetRetention(root string, retention state.Retention, now time.Time) (state.
 	if _, err := bank.Ensure(resolved); err != nil {
 		return retention, Result{}, err
 	}
-	lock, err := fsutil.AcquireWithin(filepath.Join(resolved, ".lore", "sync.lock"), 5*time.Second)
+	lock, err := fsutil.AcquireWithin(filepath.Join(resolved, ".brainhydra", "sync.lock"), 5*time.Second)
 	if err != nil {
 		return retention, Result{Root: resolved}, err
 	}
@@ -85,7 +85,7 @@ func Prune(root string, before time.Time, archivePath string, dryRun bool, now t
 	if err != nil {
 		return PruneResult{}, err
 	}
-	lock, err := fsutil.AcquireWithin(filepath.Join(resolved, ".lore", "sync.lock"), 5*time.Second)
+	lock, err := fsutil.AcquireWithin(filepath.Join(resolved, ".brainhydra", "sync.lock"), 5*time.Second)
 	if err != nil {
 		return PruneResult{Root: resolved}, err
 	}

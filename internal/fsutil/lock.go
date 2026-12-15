@@ -11,8 +11,8 @@ import (
 	"time"
 )
 
-// ErrLocked means another Lore process is already writing this project.
-var ErrLocked = errors.New("another Lore process is already writing this project")
+// ErrLocked means another BrainHydra process is already writing this project.
+var ErrLocked = errors.New("another BrainHydra process is already writing this project")
 
 // staleAfter is when a lock whose heartbeat stopped may be broken. A live
 // holder refreshes the file well inside this window, so a long first sync is
@@ -44,7 +44,7 @@ func Acquire(path string) (*Lock, error) {
 }
 
 // AcquireWithin takes the lock at path, retrying for up to wait. A lock older
-// than staleAfter is moved aside, so a killed process does not block Lore
+// than staleAfter is moved aside, so a killed process does not block BrainHydra
 // forever.
 func AcquireWithin(path string, wait time.Duration) (*Lock, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

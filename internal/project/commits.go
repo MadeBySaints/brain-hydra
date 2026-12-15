@@ -18,7 +18,7 @@ type Commit struct {
 
 // RecentCommits reads the project's commits since a time, oldest first. It
 // returns nothing when git is absent or the folder is not a repository, so
-// Lore keeps working in projects without git.
+// BrainHydra keeps working in projects without git.
 func RecentCommits(root string, since time.Time) []Commit {
 	if _, err := os.Stat(filepath.Join(root, ".git")); err != nil {
 		return nil
@@ -95,6 +95,11 @@ func MatchCommitInfo(start, end time.Time, files []string, commits []Commit) *Co
 			continue
 		}
 		for _, file := range commit.Files {
+			// BrainHydra's own memory files change on every sync; a commit that
+			// merely carries them did not land the session's work.
+			if strings.HasPrefix(file, ".brainhydra/") {
+				continue
+			}
 			if want[file] {
 				return commit
 			}

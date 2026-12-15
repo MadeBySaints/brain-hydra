@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"lore/internal/project"
-	"lore/internal/state"
-	"lore/internal/transcripts"
+	"brainhydra/internal/project"
+	"brainhydra/internal/state"
+	"brainhydra/internal/transcripts"
 )
 
 func TestBuildRecapFiltersToWindow(t *testing.T) {
@@ -35,7 +35,7 @@ func TestBuildRecapFiltersToWindow(t *testing.T) {
 		{Hash: "1234567890", Subject: "Inside commit", When: until.Add(-45 * time.Minute)},
 		{Hash: "abcdef1234", Subject: "Old commit", When: since.Add(-time.Minute)},
 	}
-	report := buildRecap("Lore", "/tmp/lore", st, commits, since, until)
+	report := buildRecap("BrainHydra", "/tmp/brainhydra", st, commits, since, until)
 	if len(report.Sessions) != 1 || report.Sessions[0].Title != "Inside work" {
 		t.Fatalf("sessions = %+v", report.Sessions)
 	}
@@ -52,7 +52,7 @@ func TestBuildRecapFiltersToWindow(t *testing.T) {
 		t.Fatalf("latest handoff = %+v", report.LatestHandoff)
 	}
 	text := formatRecap(report)
-	for _, want := range []string{"Recap for Lore", "Inside work", "Inside commit", "Inside decision", "Inside handoff", "Next: Next step", "nothing inferred"} {
+	for _, want := range []string{"Recap for BrainHydra", "Inside work", "Inside commit", "Inside decision", "Inside handoff", "Next: Next step", "nothing inferred"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("recap is missing %q:\n%s", want, text)
 		}
@@ -72,7 +72,7 @@ func TestRecapShowsOlderLatestHandoff(t *testing.T) {
 		Summary: "Still the latest",
 		Open:    []string{"A question"},
 	}}}
-	report := buildRecap("Lore", "/tmp/lore", st, nil, since, until)
+	report := buildRecap("BrainHydra", "/tmp/brainhydra", st, nil, since, until)
 	text := formatRecap(report)
 	if !strings.Contains(text, "No recorded activity in this window.") {
 		t.Fatalf("empty window not stated:\n%s", text)

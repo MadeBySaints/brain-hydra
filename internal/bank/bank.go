@@ -1,5 +1,5 @@
-// Package bank owns Lore's memory bank: the three Markdown files a project
-// keeps at its root.
+// Package bank owns BrainHydra's memory bank: the project's AGENTS.md plus the
+// generated wiki.md and index.md, which live in the hidden .brainhydra folder.
 package bank
 
 import (
@@ -8,36 +8,61 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
-	"lore/internal/fsutil"
+	"brainhydra/internal/fsutil"
 )
 
 const (
+	// Dir is the hidden folder that holds everything BrainHydra writes except
+	// AGENTS.md and the local integration configs.
+	Dir = ".brainhydra"
+
+	// AgentsFile is the project's agent-facing entry file, relative to the root.
 	AgentsFile = "AGENTS.md"
-	WikiFile   = "wiki.md"
-	IndexFile  = "index.md"
+	// WikiFile and IndexFile are slash-separated paths relative to the project
+	// root. filepath.Join accepts them on every platform.
+	WikiFile  = Dir + "/wiki.md"
+	IndexFile = Dir + "/index.md"
 
 	// JournalFile holds every session digest. It lives in the project's local
-	// .lore directory, which is gitignored, so wiki.md can stay short.
+	// .brainhydra directory (local, not committed), so wiki.md can stay short.
 	JournalFile = "journal.md"
-	JournalRel  = ".lore/journal.md"
+	JournalRel  = Dir + "/journal.md"
 
-	StartMarker = "<!-- lore:start -->"
-	EndMarker   = "<!-- lore:end -->"
+	StartMarker = "<!-- brainhydra:start -->"
+	EndMarker   = "<!-- brainhydra:end -->"
 	// ManagedSignature lets a hand-edited generated block stay identifiable
-	// without treating arbitrary marker-looking prose as Lore's own.
-	ManagedSignature = "<!-- lore:managed -->"
+	// without treating arbitrary marker-looking prose as BrainHydra's own.
+	ManagedSignature = "<!-- brainhydra:managed -->"
 )
 
 // JournalPath is the local digest journal for a project.
 func JournalPath(root string) string {
-	return filepath.Join(root, ".lore", JournalFile)
+	return filepath.Join(root, Dir, JournalFile)
 }
 
 // Files is the order the memory bank is presented in.
 var Files = []string{AgentsFile, WikiFile, IndexFile}
+
+// Canonical maps a memory file name to its path relative to the project root.
+// The short names "wiki.md" and "index.md" are accepted for callers (the
+// dashboard) that label files by their base name. It reports false for any
+// other name.
+func Canonical(name string) (string, bool) {
+	name = strings.ReplaceAll(strings.TrimSpace(name), "\\", "/")
+	for _, candidate := range Files {
+		if name == candidate || (candidate != AgentsFile && name == path.Base(candidate)) {
+			return candidate, true
+		}
+	}
+	return "", false
+}
+
+// ShortName is the file's base name, used for conflict copies and labels.
+func ShortName(name string) string { return path.Base(filepath.ToSlash(name)) }
 
 var ErrNotDirectory = errors.New("project folder does not exist")
 
@@ -67,6 +92,28 @@ func Name(root string) string {
 	return base
 }
 
+// GeneratedHeading is the one-line heading Ensure gives a memory file it
+// creates. A cleanup that finds only this heading outside the managed block
+// knows the file held nothing of the user's.
+func GeneratedHeading(root, name string) string {
+	return generatedHeading(root, name)
+}
+
+// IsGeneratedHeading reports whether line is the generated heading for name,
+// ignoring case so a folder that was renamed or re-cased since the file was
+// created still counts. Surrounding whitespace is ignored.
+func IsGeneratedHeading(root, name, line string) bool {
+	return strings.EqualFold(strings.TrimSpace(line), generatedHeading(root, name))
+}
+
+func generatedHeading(root, name string) string {
+	heading := "# " + Name(root)
+	if name != AgentsFile {
+		heading += " " + strings.TrimSuffix(ShortName(name), ".md")
+	}
+	return heading
+}
+
 // Ensure creates any missing memory bank file with a heading only. The
 // generated section is added by SetBlock.
 func Ensure(root string) ([]string, error) {
@@ -78,11 +125,7 @@ func Ensure(root string) ([]string, error) {
 		} else if !os.IsNotExist(err) {
 			return created, err
 		}
-		heading := "# " + Name(root)
-		if name != AgentsFile {
-			heading += " " + strings.TrimSuffix(name, ".md")
-		}
-		if err := fsutil.WriteString(path, heading+"\n"); err != nil {
+		if err := fsutil.WriteString(path, GeneratedHeading(root, name)+"\n"); err != nil {
 			return created, err
 		}
 		created = append(created, name)
@@ -90,21 +133,21 @@ func Ensure(root string) ([]string, error) {
 	return created, nil
 }
 
-// SetBlock writes block between the lore markers, preserving every byte
+// SetBlock writes block between the brainhydra markers, preserving every byte
 // outside them. A file without markers gets the block appended so the user's
 // own text stays where it is.
 func SetBlock(path, block string) (bool, error) {
 	return setBlock(path, block, false, "", false)
 }
 
-// SetBlockExpected is SetBlock for a block Lore already owns. expected is the
+// SetBlockExpected is SetBlock for a block BrainHydra already owns. expected is the
 // hash recorded at the last write; choosing by hash means marker-looking prose
 // earlier in the file is never mistaken for the generated section.
 func SetBlockExpected(path, block, expected string) (bool, error) {
 	return setBlock(path, block, true, expected, false)
 }
 
-// SetBlockExpectedAny is for a target file Lore has already installed. If the
+// SetBlockExpectedAny is for a target file BrainHydra has already installed. If the
 // managed body was replaced by a bare marker pair, there is no generated
 // heading left to recognize; with only that pair it is safe to treat it as the
 // block and preserve the old bytes as a conflict first.
@@ -128,6 +171,8 @@ func setBlock(path, block string, managed bool, expected string, replaceAny bool
 		return false, err
 	}
 	text := string(raw)
+	eol := DominantEOL(text)
+	block = WithEOL(block, eol)
 	var next string
 	if managed {
 		blockStart, blockEnd := -1, -1
@@ -143,9 +188,9 @@ func setBlock(path, block string, managed bool, expected string, replaceAny bool
 		} else if strings.Contains(text, StartMarker) || strings.Contains(text, EndMarker) {
 			// A managed file with an unmatched marker is already malformed.
 			// Appending another block would make the corruption worse.
-			return false, fmt.Errorf("%s: managed block has an unmatched lore marker", path)
+			return false, fmt.Errorf("%s: managed block has an unmatched brainhydra marker", path)
 		} else {
-			next = appendBlock(text, block)
+			next = appendBlock(text, block, eol)
 		}
 	} else if start, end, ok := blockBounds(text); ok {
 		next = text[:start] + block + text[end:]
@@ -155,7 +200,7 @@ func setBlock(path, block string, managed bool, expected string, replaceAny bool
 		// leave the file alone and let doctor report it.
 		return false, fmt.Errorf("%s: managed block has a start marker but no end marker", path)
 	} else {
-		next = appendBlock(text, block)
+		next = appendBlock(text, block, eol)
 	}
 	if next == text {
 		return false, nil
@@ -163,15 +208,34 @@ func setBlock(path, block string, managed bool, expected string, replaceAny bool
 	return true, fsutil.WriteString(path, next)
 }
 
-func appendBlock(text, block string) string {
+func appendBlock(text, block, eol string) string {
 	if strings.TrimSpace(text) == "" {
-		return block + "\n"
+		return block + eol
 	}
-	return strings.TrimRight(text, "\n") + "\n\n" + block + "\n"
+	return strings.TrimRight(text, "\r\n") + eol + eol + block + eol
+}
+
+// DominantEOL returns "\r\n" when most of the file's line breaks are CRLF and
+// "\n" otherwise (including a file with no line break).
+func DominantEOL(text string) string {
+	crlf := strings.Count(text, "\r\n")
+	if crlf > 0 && crlf*2 >= strings.Count(text, "\n") {
+		return "\r\n"
+	}
+	return "\n"
+}
+
+// WithEOL rewrites every line break in s to eol.
+func WithEOL(s, eol string) string {
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	if eol == "\n" {
+		return s
+	}
+	return strings.ReplaceAll(s, "\n", eol)
 }
 
 // RemoveBlock deletes a managed block a target no longer uses and keeps every
-// byte outside it. It only selects a block by its recorded hash or Lore's own
+// byte outside it. It only selects a block by its recorded hash or BrainHydra's own
 // generated signature, so marker-looking prose is never deleted. The removed
 // block is returned for a conflict copy.
 func RemoveBlock(path, expected string) (string, bool, error) {
@@ -200,7 +264,7 @@ func RemoveBlock(path, expected string) (string, bool, error) {
 	return block, true, fsutil.WriteString(path, next)
 }
 
-// ExtractBlock returns the text between the lore markers, markers included.
+// ExtractBlock returns the text between the brainhydra markers, markers included.
 func ExtractBlock(text string) (string, bool) {
 	start, end, ok := blockBounds(text)
 	if !ok {
@@ -239,13 +303,13 @@ func markerPairs(text string) []markerPair {
 }
 
 // SelectBlock returns the pair a strict managed write should replace. The
-// recorded hash wins, then a block carrying Lore's signature or generated
+// recorded hash wins, then a block carrying BrainHydra's signature or generated
 // heading. Arbitrary marker-looking prose is never selected.
 func SelectBlock(text, expected string) (block string, start, end int, ok bool) {
 	return selectBlock(text, expected, false)
 }
 
-// SelectBlockAny is for a target file Lore owns and already installed. If its
+// SelectBlockAny is for a target file BrainHydra owns and already installed. If its
 // body was replaced by a bare marker pair, a single pair is the target block.
 func SelectBlockAny(text, expected string) (block string, start, end int, ok bool) {
 	return selectBlock(text, expected, true)
@@ -271,23 +335,18 @@ func selectBlock(text, expected string, allowSingle bool) (block string, start, 
 	return "", 0, 0, false
 }
 
-// GeneratedBlock distinguishes a Lore-generated section from prose that
+// GeneratedBlock distinguishes a BrainHydra-generated section from prose that
 // happens to contain the markers.
 func GeneratedBlock(block string) bool {
 	if strings.Contains(block, ManagedSignature) {
 		return true
 	}
 	for _, marker := range []string{
-		"Project memory (Lore)",
+		"Project memory (BrainHydra)",
 		"## Decisions and notes",
 		"## Where we left off",
 		"## Code map",
-		"Lore keeps this project's memory",
-		// index.md has carried this line since the Go engine, including
-		// blocks written before the managed signature. Without it, a
-		// schema-1 project whose index block has no recorded hash fails its
-		// first sync after an upgrade.
-		"_Generated by Lore on ",
+		"BrainHydra keeps this project's memory",
 	} {
 		if strings.Contains(block, marker) {
 			return true
@@ -309,11 +368,11 @@ func blockBounds(text string) (start, end int, ok bool) {
 // EscapeMarkers keeps dynamic text from being mistaken for a managed marker
 // when it is written into wiki.md, index.md or a session-start block.
 func EscapeMarkers(text string) string {
-	text = strings.ReplaceAll(text, StartMarker, "&lt;!-- lore:start --&gt;")
-	return strings.ReplaceAll(text, EndMarker, "&lt;!-- lore:end --&gt;")
+	text = strings.ReplaceAll(text, StartMarker, "&lt;!-- brainhydra:start --&gt;")
+	return strings.ReplaceAll(text, EndMarker, "&lt;!-- brainhydra:end --&gt;")
 }
 
-// Hash identifies a managed block, so an edit made outside Lore can be detected
+// Hash identifies a managed block, so an edit made outside BrainHydra can be detected
 // before the next sync replaces it.
 func Hash(block string) string {
 	// Git may check the same file out with CRLF on Windows and LF elsewhere.

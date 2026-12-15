@@ -84,7 +84,7 @@ async function load() {
     }
   } catch (error) {
     $("empty").hidden = false;
-    text("emptyTitle", "Lore is not reachable");
+    text("emptyTitle", "BrainHydra is not reachable");
     text("emptyText", "Start the dashboard on this computer, then refresh.");
     $("content").hidden = true;
   } finally {

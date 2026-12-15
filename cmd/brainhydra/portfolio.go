@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"lore/internal/brief"
-	"lore/internal/config"
-	"lore/internal/portfolio"
+	"brainhydra/internal/brief"
+	"brainhydra/internal/config"
+	"brainhydra/internal/portfolio"
 )
 
 // portfolioEntry is the read-only view of one attached project, shared with the
@@ -31,7 +31,7 @@ func attachedProjects() []config.Project {
 	return config.Load().Projects
 }
 
-// portfolioEntries builds the list shown by `lore projects` and the dashboard.
+// portfolioEntries builds the list shown by `brainhydra projects` and the dashboard.
 func portfolioEntries(projects []config.Project) []portfolioEntry {
 	return portfolio.Entries(projects)
 }
@@ -42,7 +42,7 @@ func portfolioEntries(projects []config.Project) []portfolioEntry {
 func portfolioSearch(projects []config.Project, query string, limit int) []portfolioHit {
 	hits := make([]portfolioHit, 0, len(projects))
 	for _, project := range projects {
-		// One readability check is shared with `lore projects` and the
+		// One readability check is shared with `brainhydra projects` and the
 		// dashboard, so a corrupt state file is reported here instead of
 		// looking like an empty project with no matches.
 		entry := portfolio.EntryFor(project)
@@ -73,7 +73,7 @@ func cmdProjects(args []string) {
 		return
 	}
 	if len(entries) == 0 {
-		fmt.Println("No projects attached yet. Run `lore init`, or choose a folder in `lore desktop`.")
+		fmt.Println("No projects attached yet. Run `brainhydra init`, or choose a folder in `brainhydra desktop`.")
 		return
 	}
 	fmt.Printf("Attached projects (%d)\n", len(entries))
@@ -120,12 +120,12 @@ func agoLabel(when time.Time) string {
 	}
 }
 
-// printPortfolioSearch is the text form of `lore search --all`. Each result is
+// printPortfolioSearch is the text form of `brainhydra search --all`. Each result is
 // labelled with its project so a match can never be mistaken for another
 // project's memory.
 func printPortfolioSearch(hits []portfolioHit) {
 	if len(hits) == 0 {
-		fmt.Println("No projects attached yet. Run `lore init`, or choose a folder in `lore desktop`.")
+		fmt.Println("No projects attached yet. Run `brainhydra init`, or choose a folder in `brainhydra desktop`.")
 		return
 	}
 	var skipped []string
@@ -163,7 +163,7 @@ func pruneMissing(projects []config.Project) []config.Project {
 		cfg := config.Load()
 		cfg.Projects = kept
 		if err := cfg.Save(); err != nil {
-			fmt.Fprintln(os.Stderr, "lore: could not save the project list:", err)
+			fmt.Fprintln(os.Stderr, "brainhydra: could not save the project list:", err)
 		}
 		fmt.Printf("Forgot %d attached project(s) that no longer exist.\n", len(projects)-len(kept))
 	}
