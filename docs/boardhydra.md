@@ -48,6 +48,16 @@ that tag in the commit body when the commit advances or documents the card:
 Board: bh-1a2b3c4d
 ```
 
-Auto-pinning additionally needs the BoardHydra GitHub App installed on the
-linked repository and Auto-pin enabled. Tag only the cards the commit actually
+Auto-pinning additionally needs the BoardHydra GitHub App installed on the linked
+repository and Auto-pin enabled. Tag only the cards the commit actually
 advances or documents.
+
+## Board commands
+
+`bin/gh-board.ps1` is a local helper, not part of the Lore binary: it reads a
+board-scoped API key from `%USERPROFILE%\.boardhydra\lore-board.env` and adds a
+card per open GitHub pull request or issue to the "pull requests" and
+"github issues" lists. `/ghpr` and `/ghissue` in `.claude/commands` wrap it, and
+the "commands" list keeps a pinned card for each. Lore itself still never calls
+the board or stores a key.
+
