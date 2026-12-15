@@ -4,7 +4,7 @@
     Pull open GitHub pull requests or issues onto the BrainHydra board in BoardHydra.
 
 .DESCRIPTION
-    The board is "BrainHydra - Buffy's Workboard" on boardhydra.com.
+    The board is "the BrainHydra board" on boardhydra.com.
 
     -Command setup    creates the "commands", "pull requests" and "github issues"
                       lists and the pinned /ghpr and /ghissue command cards.

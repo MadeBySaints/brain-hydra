@@ -17,7 +17,7 @@ commit advances or documents, and do not tag unrelated work.
 
 ## Board commands
 
-Two commands on the board pull GitHub work onto **BrainHydra - Buffy's Workboard**.
+Two commands on the board pull GitHub work onto **the BrainHydra board**.
 Both run the same local script, which reads a board-scoped key from
 `%USERPROFILE%\.boardhydra\brainhydra-board.env` (never commit it):
 

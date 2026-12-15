@@ -16,14 +16,40 @@ BrainHydra, from [Hydra Software](https://hydrasoftware.dev/brainhydra), is a si
   <img src="docs/screenshots/dashboard.png" alt="The BrainHydra dashboard showing a project's wiki: the latest handoff, decisions and notes" width="100%">
 </p>
 
+## See it in action
+
+A real run on a small demo project, `orbit-notes` (a Go note-taking API with eight commits and three Claude Code sessions). The project and its sessions are synthetic; every screenshot shows the actual output of the `brainhydra` binary and dashboard.
+
+**1. Connect the project.** `brainhydra init` writes the memory files, hooks and MCP entries, and the first sync reads the three existing sessions. Only the shared files show up in `git status`.
+
+![Terminal: brainhydra init, git status and the files it created](docs/screenshots/seed-1-init.png)
+
+**2. Record decisions and a handoff.** Three `remember` calls capture decisions; `handoff` says where the work stopped, what comes next and what to avoid.
+
+![Terminal: three brainhydra remember commands, a brainhydra handoff command and a sync](docs/screenshots/seed-2-remember-handoff.png)
+
+**3. Brief the next session.** `brainhydra context --recent` is what a new agent session starts with: the handoff first, then recent outcomes with the commits they landed in, then the decisions.
+
+![Terminal: the briefing printed by brainhydra context --recent](docs/screenshots/seed-3-briefing.png)
+
+**4. Search the memory.** `brainhydra search` ranks session digests, notes and memory lines for a term.
+
+![Terminal: brainhydra search for pagination, showing a session digest, a note and memory lines](docs/screenshots/seed-6-search.png)
+
+**5. See the footprint.** `brainhydra status` lists every file BrainHydra manages, which are committed and what `clean` would do.
+
+![Terminal: brainhydra status with session and note counts and the list of managed files](docs/screenshots/seed-4-status.png)
+
+**6. Undo it.** `brainhydra clean` is a dry run until you pass `--yes`: it previews everything it would remove and warns about memory that exists nowhere else.
+
+![Terminal: brainhydra clean dry run listing what would be removed](docs/screenshots/seed-5-clean-dry-run.png)
+
+**7. The dashboard.** The same memory in a window: counts for sessions and notes, the handoff, decisions and recent sessions, and the code map on the `index.md` tab.
+
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/code-map.png" alt="The code map tab: layout, languages, recent git history and recently changed files"></td>
-    <td width="50%"><img src="docs/screenshots/status.png" alt="brainhydra status listing every file BrainHydra manages in a project"></td>
-  </tr>
-  <tr>
-    <td align="center"><sub>The code map: layout, languages, recent commits and recently changed files.</sub></td>
-    <td align="center"><sub><code>brainhydra status</code> lists everything BrainHydra wrote, and what <code>clean</code> would remove.</sub></td>
+    <td width="50%"><img src="docs/screenshots/dashboard.png" alt="The wiki tab for orbit-notes with 3 sessions and 3 notes, the latest handoff and the decisions"></td>
+    <td width="50%"><img src="docs/screenshots/code-map.png" alt="The index tab for orbit-notes: tests, recent git history, languages and layout"></td>
   </tr>
 </table>
 
