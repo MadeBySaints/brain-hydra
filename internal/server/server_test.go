@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -719,5 +720,37 @@ func TestDetachWithPathForgetsOnlyThatProject(t *testing.T) {
 	}
 	if saved := config.Load().Projects; len(saved) != 1 || saved[0].Path != second {
 		t.Fatalf("saved projects = %+v", saved)
+	}
+}
+
+func TestForgetMatchesPathsCaseInsensitivelyOnWindows(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("paths are case-sensitive here")
+	}
+	t.Setenv("BRAINHYDRA_CONFIG_DIR", t.TempDir())
+	t.Setenv("BRAINHYDRA_NO_SPAWN", "1")
+	root := t.TempDir()
+	if _, err := engine.Install(root, filepath.Join(root, "brainhydra")); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Load()
+	cfg.Remember(root, "Demo")
+	if err := cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	dashboard := New()
+	defer dashboard.Close()
+	dashboard.Resume()
+	if dashboard.snapshot().WatchingCount != 1 {
+		t.Fatal("project is not being watched")
+	}
+	if _, err := dashboard.Forget(strings.ToUpper(root)); err != nil {
+		t.Fatal(err)
+	}
+	if got := dashboard.snapshot().WatchingCount; got != 0 {
+		t.Fatalf("watcher survived a differently cased Forget: %d", got)
+	}
+	if saved := config.Load().Projects; len(saved) != 0 {
+		t.Fatalf("project still remembered: %+v", saved)
 	}
 }

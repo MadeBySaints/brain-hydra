@@ -31,7 +31,8 @@ $envNames = @(
   'BRAINHYDRA_CODEX_DIR',
   'BRAINHYDRA_FREEBUFF_DIR',
   'BRAINHYDRA_FREEBUFF_DESKTOP_DIR',
-  'BRAINHYDRA_GEMINI_DIR'
+  'BRAINHYDRA_GEMINI_DIR',
+  'BRAINHYDRA_NO_SPAWN'
 )
 $oldEnv = @{}
 foreach ($name in $envNames) {
@@ -134,8 +135,24 @@ function Invoke-BrainHydra {
   return $text
 }
 
+# Every file (by hash) and folder under $Dir except .git, so a before/after
+# comparison proves a command left a project exactly as it was.
+function Get-TreeSnapshot([string]$Dir) {
+  $base = (Resolve-Path -LiteralPath $Dir).Path.TrimEnd('\', '/')
+  $rows = foreach ($item in Get-ChildItem -LiteralPath $Dir -Recurse -Force) {
+    $rel = $item.FullName.Substring($base.Length + 1).Replace('\', '/')
+    if ($rel -eq '.git' -or $rel.StartsWith('.git/')) { continue }
+    if ($item.PSIsContainer) {
+      "$rel`tdir"
+    } else {
+      "$rel`t$((Get-FileHash -LiteralPath $item.FullName -Algorithm SHA256).Hash)"
+    }
+  }
+  return (@($rows) | Sort-Object) -join "`n"
+}
+
 function Get-DocumentSnapshot {
-  $rows = foreach ($name in @('AGENTS.md', 'wiki.md', 'index.md')) {
+  $rows = foreach ($name in @('AGENTS.md', '.brainhydra/wiki.md', '.brainhydra/index.md')) {
     $path = Join-Path $project $name
     $file = Get-Item -LiteralPath $path
     $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
@@ -157,6 +174,8 @@ try {
   $env:BRAINHYDRA_FREEBUFF_DIR = Join-Path $temp 'stores/freebuff'
   $env:BRAINHYDRA_FREEBUFF_DESKTOP_DIR = Join-Path $temp 'stores/freebuff-desktop'
   $env:BRAINHYDRA_GEMINI_DIR = Join-Path $temp 'stores/gemini'
+  # Never probe or talk to a dashboard the user may have running.
+  $env:BRAINHYDRA_NO_SPAWN = '1'
 
   $versionSource = Get-Content -LiteralPath (Join-Path $root 'internal/version/version.go') -Raw
   if ($versionSource -notmatch 'Version\s*=\s*"([^"]+)"') {
@@ -203,12 +222,18 @@ try {
     throw "Unexpected version output: $version (expected BrainHydra $expectedVersion)"
   }
 
-  Step 'brainhydra init, three instruction targets'
+  Step 'brainhydra init, AGENTS.md plus the two memory files in .brainhydra'
   $init = Invoke-BrainHydra @('init', '--project', $project)
   Write-Host ($init -split "`n" | Select-Object -First 6 | Out-String).Trim()
-  foreach ($target in @('CLAUDE.md', 'GEMINI.md', '.github/copilot-instructions.md')) {
+  foreach ($target in @('AGENTS.md', '.brainhydra/wiki.md', '.brainhydra/index.md')) {
     if (!(Test-Path -LiteralPath (Join-Path $project $target) -PathType Leaf)) {
-      throw "Missing instruction target: $target"
+      throw "Missing memory file: $target"
+    }
+  }
+  # BrainHydra 2.0 writes one entry file. The per-tool copies are gone.
+  foreach ($target in @('CLAUDE.md', 'GEMINI.md', '.github/copilot-instructions.md', 'wiki.md', 'index.md')) {
+    if (Test-Path -LiteralPath (Join-Path $project $target)) {
+      throw "init created $target, which BrainHydra no longer writes"
     }
   }
   Step 'Claude hooks and both MCP registrations'
@@ -230,6 +255,14 @@ try {
   $status = Invoke-BrainHydra @('status', '--project', $project, '--json') | ConvertFrom-Json
   if (!$status.agents -or !$status.wiki -or !$status.index -or !$status.claude -or !$status.claudeMCP -or !$status.freebuff) {
     throw "Status is missing an installed piece: $($status | ConvertTo-Json -Compress)"
+  }
+
+  if (!($status.footprint | Where-Object { $_.path -eq '.brainhydra/wiki.md' -and $_.exists })) {
+    throw 'Status footprint does not list .brainhydra/wiki.md as present'
+  }
+  $statusText = Invoke-BrainHydra @('status', '--project', $project)
+  if ($statusText -notmatch '\.brainhydra/wiki\.md') {
+    throw "Plain status does not mention the memory files:`n$statusText"
   }
 
   Step 'brainhydra doctor'
@@ -276,7 +309,7 @@ try {
   }
   Invoke-BrainHydra @('init', '--project', $archiveTarget) | Out-Null
   Invoke-BrainHydra @('import', '--project', $archiveTarget, $archive) | Out-Null
-  $archiveWiki = Get-Content -LiteralPath (Join-Path $archiveTarget 'wiki.md') -Raw
+  $archiveWiki = Get-Content -LiteralPath (Join-Path $archiveTarget '.brainhydra/wiki.md') -Raw
   if ($archiveWiki -notmatch 'Installed CLI end-to-end sentinel' -or $archiveWiki -notmatch 'Installed CLI search sentinel') {
     throw 'Import did not render the exported handoff and note in the target project'
   }
@@ -302,6 +335,45 @@ try {
   }
 
   $memoryBefore = Get-DocumentSnapshot
+
+  Step 'brainhydra clean: a dry run changes nothing, --yes restores the project'
+  # A separate throwaway project that already has user files, so the memory
+  # snapshot above stays valid for the uninstall check.
+  $cleanProject = Join-Path $temp 'clean-project'
+  New-Item -ItemType Directory -Force $cleanProject | Out-Null
+  & git -C $cleanProject init -q
+  if ($LASTEXITCODE -ne 0) { throw 'git init failed' }
+  Set-Content -LiteralPath (Join-Path $cleanProject 'AGENTS.md') -Value "# My project`n`nAlways run the tests first." -Encoding Ascii
+  Set-Content -LiteralPath (Join-Path $cleanProject '.gitignore') -Value "node_modules/`n*.log" -Encoding Ascii
+  $cleanBefore = Get-TreeSnapshot $cleanProject
+  Invoke-BrainHydra @('init', '--project', $cleanProject) | Out-Null
+  $cleanInstalled = Get-TreeSnapshot $cleanProject
+  if ($cleanInstalled -eq $cleanBefore) {
+    throw 'init changed nothing in the clean test project'
+  }
+  $cleanStatus = Invoke-BrainHydra @('status', '--project', $cleanProject, '--json') | ConvertFrom-Json
+  if (!$cleanStatus.registered) {
+    throw 'init did not add the project to the project list'
+  }
+  $dry = Invoke-BrainHydra @('clean', '--project', $cleanProject)
+  if ($dry -notmatch 'Dry run' -or $dry -notmatch 'would remove the managed block from AGENTS\.md') {
+    throw "Unexpected clean dry-run output:`n$dry"
+  }
+  if ((Get-TreeSnapshot $cleanProject) -ne $cleanInstalled) {
+    throw 'clean without --yes changed the project'
+  }
+  $cleaned = Invoke-BrainHydra @('clean', '--project', $cleanProject, '--yes')
+  if ($cleaned -notmatch 'Cleaned') {
+    throw "Unexpected clean output:`n$cleaned"
+  }
+  if ((Get-TreeSnapshot $cleanProject) -ne $cleanBefore) {
+    throw "clean --yes did not restore the project`nBEFORE:`n$cleanBefore`nAFTER:`n$(Get-TreeSnapshot $cleanProject)"
+  }
+  $cleanStatus = Invoke-BrainHydra @('status', '--project', $cleanProject, '--json') | ConvertFrom-Json
+  if ($cleanStatus.registered) {
+    throw 'clean --yes left the project in the project list'
+  }
+
   $success = $true
 } finally {
   foreach ($name in $envNames) {
@@ -341,5 +413,5 @@ try {
 }
 
 if ($success) {
-  Write-Host 'PASS: installed CLI init, targets, hooks, status, doctor, handoff, search, archive import/export, JSON, clean sync and uninstall cleanup'
+  Write-Host 'PASS: installed CLI init, memory files, hooks, status, doctor, handoff, search, archive import/export, JSON, clean sync, clean dry run and --yes, and uninstall cleanup'
 }

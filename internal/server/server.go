@@ -77,6 +77,7 @@ func (s *Server) Attach(path string) (engine.InstallResult, error) {
 		s.results = map[string]engine.Result{}
 		s.errors = map[string]string{}
 	}
+	root = s.known(root)
 	if _, running := s.watchers[root]; !running {
 		stop := make(chan struct{})
 		s.watchers[root] = stop
@@ -140,6 +141,7 @@ func (s *Server) Select(path string) error {
 		s.results = map[string]engine.Result{}
 		s.errors = map[string]string{}
 	}
+	root = s.known(root)
 	if _, running := s.watchers[root]; !running {
 		stop := make(chan struct{})
 		s.watchers[root] = stop
@@ -172,6 +174,7 @@ func (s *Server) Resume() {
 		if err != nil || !portfolio.Initialized(root) {
 			continue
 		}
+		root = s.known(root)
 		if _, running := s.watchers[root]; running {
 			continue
 		}
@@ -208,22 +211,23 @@ func (s *Server) Forget(path string) (string, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	root = s.known(root)
 	if stop, ok := s.watchers[root]; ok {
 		close(stop)
 		delete(s.watchers, root)
 	}
 	delete(s.results, root)
 	delete(s.errors, root)
-	if s.root == root {
+	if samePath(s.root, root) {
 		s.root = ""
 		s.lastErr = ""
 	}
 	kept := make([]config.Project, 0, len(s.cfg.Projects))
 	for _, project := range s.cfg.Projects {
-		if resolved, err := bank.Resolve(project.Path); err == nil && resolved == root {
+		if resolved, err := bank.Resolve(project.Path); err == nil && samePath(resolved, root) {
 			continue
 		}
-		if filepath.Clean(project.Path) == root {
+		if samePath(project.Path, root) {
 			continue
 		}
 		kept = append(kept, project)
@@ -233,6 +237,37 @@ func (s *Server) Forget(path string) (string, error) {
 	}
 	s.cfg.Projects = kept
 	return root, s.cfg.Save()
+}
+
+// samePath compares two project paths the way the CLI does: cleaned, and
+// case-insensitive on Windows, where two spellings of one folder differ only in case.
+func samePath(a, b string) bool {
+	a, b = filepath.Clean(a), filepath.Clean(b)
+	if runtime.GOOS == "windows" {
+		return strings.EqualFold(a, b)
+	}
+	return a == b
+}
+
+// known returns the key already used for root in the watcher, result or error
+// maps (whatever its capitalization), or root itself. The caller holds s.mu.
+func (s *Server) known(root string) string {
+	for key := range s.watchers {
+		if samePath(key, root) {
+			return key
+		}
+	}
+	for key := range s.results {
+		if samePath(key, root) {
+			return key
+		}
+	}
+	for key := range s.errors {
+		if samePath(key, root) {
+			return key
+		}
+	}
+	return root
 }
 
 // Close stops every watcher.

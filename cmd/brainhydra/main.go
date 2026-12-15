@@ -111,7 +111,7 @@ func usage() {
 Usage:
   brainhydra init [--project DIR]            create the files, hooks and MCP entry
   brainhydra status [--project DIR] [--json] show what is installed and every file BrainHydra manages
-  brainhydra clean [--project DIR] [--yes] [--keep-memory]  remove BrainHydra from a project (dry run unless --yes)
+  brainhydra clean [--project DIR] [--yes] [--keep-memory] [--force]  remove BrainHydra from a project (dry run unless --yes)
   brainhydra sync [--project DIR] [--quiet]  refresh the memory files now
   brainhydra remember "text" [--project DIR] record a decision in .brainhydra/wiki.md
   brainhydra note "text"                     one-line shortcut for remember
@@ -163,6 +163,14 @@ func warnWebhook(result engine.Result) {
 	}
 }
 
+// warnResult prints the sync's non-fatal warnings (for example a .gitignore
+// rule that hides the shared memory files) to stderr.
+func warnResult(result engine.Result) {
+	for _, warning := range result.Warnings {
+		fmt.Fprintln(os.Stderr, "brainhydra: warning:", warning)
+	}
+}
+
 func printJSON(value any) {
 	enc := json.NewEncoder(os.Stdout)
 	enc.SetIndent("", "  ")
@@ -184,6 +192,7 @@ func cmdInit(args []string) {
 		fatal("%v", err)
 	}
 	warnWebhook(result.Result)
+	warnResult(result.Result)
 	cfg := config.Load()
 	cfg.Remember(root, bank.Name(root))
 	if err := cfg.Save(); err != nil {
@@ -243,6 +252,7 @@ func cmdSync(args []string) {
 	if *quiet {
 		return
 	}
+	warnResult(result)
 	fmt.Printf("Synced %s: %d sessions, %d notes, %d files", root, result.Sessions, result.Notes, result.Files)
 	if len(result.Updated) > 0 {
 		fmt.Printf(" (updated %s)", strings.Join(result.Updated, ", "))

@@ -153,3 +153,39 @@ func read(t *testing.T, path string) string {
 	}
 	return string(raw)
 }
+
+func TestSetBlockPreservesCRLF(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "AGENTS.md")
+	if err := os.WriteFile(path, []byte("# Mine\r\n\r\nrules\r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	block := bank.StartMarker + "\n" + bank.ManagedSignature + "\nline one\nline two\n" + bank.EndMarker
+	if _, err := bank.SetBlock(path, block); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(path)
+	if strings.Contains(strings.ReplaceAll(string(raw), "\r\n", ""), "\n") {
+		t.Fatalf("mixed line endings: %q", raw)
+	}
+	if changed, err := bank.SetBlock(path, block); err != nil || changed {
+		t.Fatalf("an unchanged block rewrote the file: %v %v", changed, err)
+	}
+	next := strings.Replace(block, "line two", "line 2", 1)
+	if _, err := bank.SetBlock(path, next); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ = os.ReadFile(path)
+	if strings.Contains(strings.ReplaceAll(string(raw), "\r\n", ""), "\n") || !strings.Contains(string(raw), "line 2\r\n") {
+		t.Fatalf("replacement broke CRLF: %q", raw)
+	}
+}
+
+func TestIsGeneratedHeadingIgnoresCase(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "My-Project")
+	if !bank.IsGeneratedHeading(root, bank.WikiFile, "# my-project WIKI") {
+		t.Fatal("different case should still count as the generated heading")
+	}
+	if bank.IsGeneratedHeading(root, bank.WikiFile, "# Something else") {
+		t.Fatal("a different heading is the user's")
+	}
+}

@@ -359,3 +359,93 @@ func TestCleanReportsUnparseableConfig(t *testing.T) {
 		t.Fatal("the rest of the clean did not run")
 	}
 }
+
+func TestCleanKeepsUnreviewedConflictsUnlessForced(t *testing.T) {
+	cleanEnv(t)
+	root, _ := userProject(t)
+	install(t, root)
+	writeFile(t, root, ".brainhydra/conflicts/AGENTS-1.md", "my hand edit\n")
+	writeFile(t, root, ".brainhydra/conflicts/AGENTS-2.md", "another\n")
+	if err := os.MkdirAll(filepath.Join(root, ".brainhydra"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	code, out, _ := run(t, doClean, "--project", root)
+	if code != 0 || !strings.Contains(out, "WARNING") || !strings.Contains(out, "2 unreviewed") {
+		t.Fatalf("dry run did not warn about conflicts (exit %d):\n%s", code, out)
+	}
+	code, out, errOut := run(t, doClean, "--project", root, "--yes")
+	if code != 0 {
+		t.Fatalf("exit %d\n%s\n%s", code, out, errOut)
+	}
+	if !strings.Contains(out, "kept     .brainhydra/conflicts/") {
+		t.Fatalf("conflicts were not reported as kept:\n%s", out)
+	}
+	for _, name := range []string{"AGENTS-1.md", "AGENTS-2.md"} {
+		if _, err := os.Stat(filepath.Join(root, ".brainhydra", "conflicts", name)); err != nil {
+			t.Fatalf("%s was deleted without --force", name)
+		}
+	}
+	code, out, errOut = run(t, doClean, "--project", root, "--yes", "--force")
+	if code != 0 {
+		t.Fatalf("exit %d\n%s\n%s", code, out, errOut)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".brainhydra")); err == nil {
+		t.Fatalf("--force left .brainhydra behind:\n%s", out)
+	}
+}
+
+func TestCleanWarnsAboutNotesAndHandoffsItWillDelete(t *testing.T) {
+	cleanEnv(t)
+	root, _ := userProject(t)
+	install(t, root)
+	if _, _, err := engine.Remember(root, "Only copy of this note", timeNow()); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"--project", root}, {"--project", root, "--yes", "--keep-memory"}} {
+		code, out, errOut := run(t, doClean, args...)
+		if code != 0 {
+			t.Fatalf("exit %d\n%s\n%s", code, out, errOut)
+		}
+		if !strings.Contains(out, "1 note(s)") || !strings.Contains(out, "brainhydra export") {
+			t.Fatalf("no data-loss warning for %v:\n%s", args, out)
+		}
+	}
+}
+
+func TestCleanDeletesRenamedFolderGeneratedHeading(t *testing.T) {
+	cleanEnv(t)
+	root, files := userProject(t)
+	before := snapshot(t, root)
+	install(t, root)
+	// The generated heading was written under another case of the folder name.
+	for _, rel := range []string{"AGENTS.md", ".brainhydra/wiki.md", ".brainhydra/index.md"} {
+		path := filepath.Join(root, filepath.FromSlash(rel))
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines := strings.SplitN(string(raw), "\n", 2)
+		lines[0] = strings.ToUpper(lines[0])
+		if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = files
+	code, out, errOut := run(t, doClean, "--project", root, "--yes")
+	if code != 0 {
+		t.Fatalf("exit %d\n%s\n%s", code, out, errOut)
+	}
+	if after := snapshot(t, root); !reflect.DeepEqual(before, after) {
+		t.Fatalf("a re-cased heading blocked a full clean\nbefore: %v\nafter:  %v\n%s", before, after, out)
+	}
+}
+
+func TestCleanExplainsAMalformedAgentsMarker(t *testing.T) {
+	cleanEnv(t)
+	root, _ := userProject(t)
+	writeFile(t, root, "AGENTS.md", "# Mine\n\n"+bank.StartMarker+"\nhalf a block, no end\n")
+	code, out, _ := run(t, doClean, "--project", root)
+	if code != 0 || !strings.Contains(out, "AGENTS.md") || !strings.Contains(out, "marker") {
+		t.Fatalf("no note about the skipped AGENTS.md (exit %d):\n%s", code, out)
+	}
+}

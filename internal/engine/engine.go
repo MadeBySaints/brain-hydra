@@ -45,6 +45,9 @@ type Result struct {
 	Coverage []transcripts.Coverage `json:"coverage,omitempty"`
 	// Skipped is set when another BrainHydra process held the write lock.
 	Skipped bool `json:"skipped,omitempty"`
+	// Warnings are problems that do not fail the sync but need attention, such
+	// as a .gitignore rule that hides the shared memory files from git.
+	Warnings []string `json:"warnings,omitempty"`
 	// WebhookError reports a failed optional delivery. The memory write is
 	// still successful; callers print this instead of failing the command.
 	WebhookError string `json:"webhookError,omitempty"`
@@ -291,6 +294,9 @@ func syncProject(root string, now time.Time, useLock, notifySync bool) (Result, 
 	result.Issues = st.Diagnostics.Issues
 	result.Conflicts = st.Diagnostics.Conflicts
 	result.Coverage = st.Diagnostics.Coverage
+	if warning := harness.IgnoreWarning(root); warning != "" {
+		result.Warnings = append(result.Warnings, warning)
+	}
 	if notifySync && (len(result.Created) > 0 || len(result.Updated) > 0 || len(sessions) > 0) {
 		emit(root, &result, notify.Event{
 			Event:    "sync",

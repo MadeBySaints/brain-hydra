@@ -408,3 +408,52 @@ func TestDoctorReportsAHealthyInstalledProject(t *testing.T) {
 		t.Fatalf("doctor reported a healthy project as unhealthy: %+v", report)
 	}
 }
+
+func TestUserGitignoreRuleIsReportedBySyncAndDoctor(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	for _, rule := range []string{".brainhydra/", ".brainhydra", "/.brainhydra/", "/.brainhydra"} {
+		for _, before := range []bool{true, false} {
+			root := demoProject(t)
+			if out, err := exec.Command("git", "-C", root, "init", "-q").CombinedOutput(); err != nil {
+				t.Skipf("git init failed: %v %s", err, out)
+			}
+			path := filepath.Join(root, ".gitignore")
+			if before {
+				if err := os.WriteFile(path, []byte(rule+"\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			exe, _ := os.Executable()
+			installed, err := Install(root, exe)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !before {
+				if err := os.WriteFile(path, []byte(read(t, path)+rule+"\n"), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			result, err := Sync(root, time.Now())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(result.Warnings) != 1 || !strings.Contains(result.Warnings[0], rule[:0]+".brainhydra") {
+				t.Fatalf("rule %q before=%v: sync warnings = %v", rule, before, result.Warnings)
+			}
+			if before && len(installed.Result.Warnings) != 1 {
+				t.Fatalf("rule %q: init did not warn: %v", rule, installed.Result.Warnings)
+			}
+			report, err := Doctor(root, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, check := range report.Checks {
+				if check.Name == "gitignore" && check.Status == "ok" {
+					t.Fatalf("rule %q before=%v: doctor says the gitignore is fine: %+v", rule, before, check)
+				}
+			}
+		}
+	}
+}

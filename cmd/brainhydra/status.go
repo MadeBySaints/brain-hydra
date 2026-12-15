@@ -130,7 +130,7 @@ func buildStatus(root string) statusDoc {
 	}
 	doc.Registered = isRegistered(root)
 	doc.Watcher = dashboardWatcher(root)
-	plan := planClean(root, false)
+	plan := planClean(root, false, false)
 	byPath := map[string]cleanStep{}
 	for _, step := range plan {
 		byPath[step.Entry.Path] = step

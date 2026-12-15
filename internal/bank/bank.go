@@ -96,6 +96,17 @@ func Name(root string) string {
 // creates. A cleanup that finds only this heading outside the managed block
 // knows the file held nothing of the user's.
 func GeneratedHeading(root, name string) string {
+	return generatedHeading(root, name)
+}
+
+// IsGeneratedHeading reports whether line is the generated heading for name,
+// ignoring case so a folder that was renamed or re-cased since the file was
+// created still counts. Surrounding whitespace is ignored.
+func IsGeneratedHeading(root, name, line string) bool {
+	return strings.EqualFold(strings.TrimSpace(line), generatedHeading(root, name))
+}
+
+func generatedHeading(root, name string) string {
 	heading := "# " + Name(root)
 	if name != AgentsFile {
 		heading += " " + strings.TrimSuffix(ShortName(name), ".md")
@@ -160,6 +171,8 @@ func setBlock(path, block string, managed bool, expected string, replaceAny bool
 		return false, err
 	}
 	text := string(raw)
+	eol := DominantEOL(text)
+	block = WithEOL(block, eol)
 	var next string
 	if managed {
 		blockStart, blockEnd := -1, -1
@@ -177,7 +190,7 @@ func setBlock(path, block string, managed bool, expected string, replaceAny bool
 			// Appending another block would make the corruption worse.
 			return false, fmt.Errorf("%s: managed block has an unmatched brainhydra marker", path)
 		} else {
-			next = appendBlock(text, block)
+			next = appendBlock(text, block, eol)
 		}
 	} else if start, end, ok := blockBounds(text); ok {
 		next = text[:start] + block + text[end:]
@@ -187,7 +200,7 @@ func setBlock(path, block string, managed bool, expected string, replaceAny bool
 		// leave the file alone and let doctor report it.
 		return false, fmt.Errorf("%s: managed block has a start marker but no end marker", path)
 	} else {
-		next = appendBlock(text, block)
+		next = appendBlock(text, block, eol)
 	}
 	if next == text {
 		return false, nil
@@ -195,11 +208,30 @@ func setBlock(path, block string, managed bool, expected string, replaceAny bool
 	return true, fsutil.WriteString(path, next)
 }
 
-func appendBlock(text, block string) string {
+func appendBlock(text, block, eol string) string {
 	if strings.TrimSpace(text) == "" {
-		return block + "\n"
+		return block + eol
 	}
-	return strings.TrimRight(text, "\n") + "\n\n" + block + "\n"
+	return strings.TrimRight(text, "\r\n") + eol + eol + block + eol
+}
+
+// DominantEOL returns "\r\n" when most of the file's line breaks are CRLF and
+// "\n" otherwise (including a file with no line break).
+func DominantEOL(text string) string {
+	crlf := strings.Count(text, "\r\n")
+	if crlf > 0 && crlf*2 >= strings.Count(text, "\n") {
+		return "\r\n"
+	}
+	return "\n"
+}
+
+// WithEOL rewrites every line break in s to eol.
+func WithEOL(s, eol string) string {
+	s = strings.ReplaceAll(s, "\r\n", "\n")
+	if eol == "\n" {
+		return s
+	}
+	return strings.ReplaceAll(s, "\n", eol)
 }
 
 // RemoveBlock deletes a managed block a target no longer uses and keeps every

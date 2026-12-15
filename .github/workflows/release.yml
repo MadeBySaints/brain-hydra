@@ -53,7 +53,7 @@ jobs:
         run: go test ./...
 
       - name: Install rsrc
-        run: go install github.com/akavel/rsrc@latest
+        run: go install github.com/akavel/rsrc@v0.10.2
 
       # Inno Setup 6 is preinstalled on GitHub's windows runners; install it
       # only if a future image drops it.

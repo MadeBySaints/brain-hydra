@@ -8,7 +8,7 @@ The project defaults to the current directory or `$BRAINHYDRA_PROJECT`; every co
 | --- | --- |
 | `brainhydra init [--project DIR]` | Create the memory files, the project launcher, Claude Code hooks, both MCP registrations and the `.gitignore` block, then run a first sync. Existing instructions, unrelated hooks and other MCP servers are kept. |
 | `brainhydra status [--project DIR] [--json]` | List every file BrainHydra writes in the project. See [`status-and-clean.md`](status-and-clean.md). |
-| `brainhydra clean [--project DIR] [--yes] [--keep-memory]` | Dry run by default; with `--yes`, remove everything BrainHydra added. See [`status-and-clean.md`](status-and-clean.md). |
+| `brainhydra clean [--project DIR] [--yes] [--keep-memory] [--force]` | Dry run by default; with `--yes`, remove everything BrainHydra added. See [`status-and-clean.md`](status-and-clean.md). |
 | `brainhydra sync [--project DIR] [--quiet]` | Read new sessions and refresh `.brainhydra/wiki.md`, `.brainhydra/index.md` and the `AGENTS.md` block. |
 | `brainhydra remember "text"` | Record a decision in `.brainhydra/wiki.md`. `brainhydra note "text"` is a shortcut. |
 | `brainhydra handoff --summary "..." [--next STEP] [--avoid NOTE] [--open QUESTION] [--card URL]` | Record where this session stopped; the next session sees it first. `--card` links a BoardHydra card ([`boardhydra.md`](boardhydra.md)). |

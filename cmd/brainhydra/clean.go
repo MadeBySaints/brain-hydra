@@ -58,6 +58,7 @@ func runClean(args []string, out, errOut io.Writer) int {
 	project := fs.String("project", "", "project folder")
 	yes := fs.Bool("yes", false, "apply the changes (default is a dry run)")
 	keepMemory := fs.Bool("keep-memory", false, "keep .brainhydra/wiki.md and .brainhydra/index.md")
+	force := fs.Bool("force", false, "also delete .brainhydra/conflicts when it holds unreviewed copies")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -72,7 +73,7 @@ func runClean(args []string, out, errOut io.Writer) int {
 	}
 
 	registered := isRegistered(root)
-	plan := planClean(root, *keepMemory)
+	plan := planClean(root, *keepMemory, *force)
 	touched := 0
 	for _, step := range plan {
 		if step.Touches {
@@ -81,11 +82,17 @@ func runClean(args []string, out, errOut io.Writer) int {
 	}
 	if touched == 0 && !registered {
 		fmt.Fprintf(out, "Nothing to clean: %s has no BrainHydra files or settings and is not in your project list.\n", root)
+		for _, step := range plan {
+			if step.Action == actKeep && strings.Contains(step.Detail, "marker") {
+				fmt.Fprintf(out, "Note: %s was left alone (%s).\n", step.Entry.Path, step.Detail)
+			}
+		}
 		return 0
 	}
 
 	if !*yes {
 		fmt.Fprintf(out, "Dry run for %s: nothing will be changed.\n", root)
+		printLossWarnings(out, root, *force)
 		for _, step := range plan {
 			if step.Action == actNone {
 				continue
@@ -98,6 +105,8 @@ func runClean(args []string, out, errOut io.Writer) int {
 		fmt.Fprintf(out, "Run again with --yes to apply.\n")
 		return 0
 	}
+
+	printLossWarnings(out, root, *force)
 
 	// Stop a running dashboard from watching the folder before its files go,
 	// so it cannot regenerate them.
@@ -129,7 +138,7 @@ func runClean(args []string, out, errOut io.Writer) int {
 	defer release()
 
 	// Plan again under the lock: the dry-run view may be stale.
-	plan = planClean(root, *keepMemory)
+	plan = planClean(root, *keepMemory, *force)
 	failures, changed, kept := 0, 0, 0
 	for _, step := range plan {
 		if step.Entry.Path == bank.Dir {
@@ -154,7 +163,11 @@ func runClean(args []string, out, errOut io.Writer) int {
 					fmt.Fprintf(out, "  done     delete folder %s/ (it was empty)\n", step.Entry.Path)
 					continue
 				}
-				fmt.Fprintf(out, "  kept     %s/ (not empty: it holds files that are not BrainHydra's)\n", step.Entry.Path)
+				if step.Detail != "" && step.Detail != "not empty" {
+					fmt.Fprintf(out, "  kept     %s/ (%s)\n", step.Entry.Path, step.Detail)
+				} else {
+					fmt.Fprintf(out, "  kept     %s/ (not empty: it holds files that are not BrainHydra's)\n", step.Entry.Path)
+				}
 			} else {
 				fmt.Fprintf(out, "  kept     %s (%s)\n", step.Entry.Path, step.Detail)
 			}
@@ -192,6 +205,30 @@ func runClean(args []string, out, errOut io.Writer) int {
 	}
 	fmt.Fprintf(out, "Cleaned %s: %d change(s) made, %d item(s) kept.\n", root, changed, kept)
 	return 0
+}
+
+// printLossWarnings says, before anything is deleted, which local data clean
+// removes that cannot be regenerated: conflict copies and notes or handoffs
+// that live only in .brainhydra/state.json.
+func printLossWarnings(out io.Writer, root string, force bool) {
+	conflicts := countFiles(filepath.Join(root, bank.Dir, "conflicts"))
+	notes, handoffs := 0, 0
+	if _, err := os.Stat(filepath.Join(root, bank.Dir, "state.json")); err == nil {
+		if st, err := state.Load(root); err == nil && st != nil {
+			notes, handoffs = len(st.Notes), len(st.Handoffs)
+		}
+	}
+	if conflicts > 0 {
+		if force {
+			fmt.Fprintf(out, "WARNING: --force will delete %d unreviewed copy/copies in .brainhydra/conflicts.\n", conflicts)
+		} else {
+			fmt.Fprintf(out, "WARNING: .brainhydra/conflicts holds %d unreviewed copy/copies of hand-edited blocks; they are kept unless you pass --force.\n", conflicts)
+		}
+	}
+	if notes > 0 || handoffs > 0 {
+		fmt.Fprintf(out, "WARNING: .brainhydra/state.json holds %d note(s) and %d handoff(s) that exist nowhere else and will be deleted (even with --keep-memory).\n", notes, handoffs)
+		fmt.Fprintf(out, "         Save them first with: brainhydra export --project \"%s\" --output <file>\n", root)
+	}
 }
 
 func describeStep(step cleanStep) string {
@@ -241,7 +278,7 @@ func detailSuffix(detail string) string {
 
 // planClean works out, without writing anything, what clean does to every
 // footprint entry. Only paths Footprint names are ever looked at.
-func planClean(root string, keepMemory bool) []cleanStep {
+func planClean(root string, keepMemory, force bool) []cleanStep {
 	entries := harness.Footprint(root)
 	// gone collects what the plan deletes, so an enclosing folder can be
 	// predicted empty.
@@ -322,8 +359,16 @@ func planClean(root string, keepMemory bool) []cleanStep {
 			gone[abs] = true
 		case harness.RemoveTree:
 			step.Action, step.Touches = actDeleteTree, true
-			if n := countFiles(entry.Abs); n > 0 {
+			n := countFiles(entry.Abs)
+			if n > 0 {
 				step.Detail = fmt.Sprintf("%d file(s)", n)
+			}
+			if n > 0 && entry.Path == bank.Dir+"/conflicts" && !force {
+				// Unreviewed copies of hand-edited blocks: keep unless --force.
+				step.Action = actKeep
+				step.Detail = fmt.Sprintf("%d unreviewed file(s); review them, or pass --force to delete", n)
+				step.run = func() error { return nil }
+				break
 			}
 			abs := entry.Abs
 			step.run = func() error { return os.RemoveAll(abs) }
@@ -398,12 +443,18 @@ func planBlock(root string, step *cleanStep, expected string) {
 	_, start, end, ok := bank.SelectBlock(text, expected)
 	if !ok {
 		step.Detail = "no BrainHydra block"
+		if strings.Contains(text, bank.StartMarker) || strings.Contains(text, bank.EndMarker) {
+			// Say why the file is left alone instead of silently skipping it.
+			step.Action = actKeep
+			step.Detail = "a brainhydra marker is unmatched or not BrainHydra's own; remove it by hand if you want it gone"
+			step.run = func() error { return nil }
+		}
 		return
 	}
 	next := harness.CutBlock(text, start, end)
 	trimmed := strings.TrimSpace(next)
 	step.Action, step.Touches = actRemoveBlock, true
-	step.DeleteFile = trimmed == "" || trimmed == bank.GeneratedHeading(root, entry.Path)
+	step.DeleteFile = trimmed == "" || bank.IsGeneratedHeading(root, entry.Path, trimmed)
 	abs := entry.Abs
 	deleteFile := step.DeleteFile
 	step.run = func() error {

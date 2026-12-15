@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -166,15 +165,17 @@ func Doctor(root string, fix bool) (DoctorReport, error) {
 	} else {
 		check("project shim", "warn", "missing; the committed prompt cannot run `brainhydra` without PATH")
 	}
-	if raw, err := os.ReadFile(filepath.Join(root, ".gitignore")); err == nil && strings.Contains(strings.ReplaceAll(string(raw), "\r\n", "\n"), harness.GitignoreBlock()) {
+	ignored := harness.IgnoredMemoryFiles(root)
+	switch raw, err := os.ReadFile(filepath.Join(root, ".gitignore")); {
+	case len(ignored) > 0:
+		check("gitignore", "warn", harness.IgnoreWarning(root))
+	case err == nil && strings.Contains(strings.ReplaceAll(string(raw), "\r\n", "\n"), harness.GitignoreBlock()):
 		check("gitignore", "ok", "local state is ignored; wiki.md and index.md can be committed")
-	} else {
+	default:
 		check("gitignore", "warn", "missing the BrainHydra guard; run `brainhydra doctor --fix`")
 	}
-	for _, name := range []string{bank.WikiFile, bank.IndexFile} {
-		if gitIgnores(root, name) {
-			check("tracked: "+name, "warn", "git ignores this file, so it will not be committed; remove the rule that ignores it")
-		}
+	for _, name := range ignored {
+		check("tracked: "+name, "warn", "git ignores this file, so it will not be committed; remove the rule that ignores it")
 	}
 
 	for _, name := range bank.Files {
@@ -253,18 +254,9 @@ func mcpCommand(path string) (string, bool) {
 			Command string `json:"command"`
 		} `json:"mcpServers"`
 	}
-	if json.Unmarshal(raw, &config) != nil {
+	if json.Unmarshal(harness.StripBOM(raw), &config) != nil {
 		return "", false
 	}
 	server, ok := config.Servers["brainhydra"]
 	return server.Command, ok && server.Command != ""
-}
-
-// gitIgnores reports whether git ignores a project path. It is false outside a
-// repository or when git is missing, because there is then nothing to commit.
-func gitIgnores(root, rel string) bool {
-	if _, err := os.Stat(filepath.Join(root, ".git")); err != nil {
-		return false
-	}
-	return exec.Command("git", "-C", root, "check-ignore", "-q", "--", rel).Run() == nil
 }

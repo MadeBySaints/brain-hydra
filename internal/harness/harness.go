@@ -48,7 +48,8 @@ func claudeMCPConfig(root string) string {
 func InstallClaude(root, exe string) (bool, error) {
 	path := claudeSettings(root)
 	settings := map[string]any{}
-	if raw, err := os.ReadFile(path); err == nil && len(bytes.TrimSpace(raw)) > 0 {
+	if raw, err := os.ReadFile(path); err == nil && len(bytes.TrimSpace(StripBOM(raw))) > 0 {
+		raw = StripBOM(raw)
 		dec := json.NewDecoder(bytes.NewReader(raw))
 		dec.UseNumber()
 		if err := dec.Decode(&settings); err != nil {
@@ -92,11 +93,11 @@ func InstallClaude(root, exe string) (bool, error) {
 	if bytes.Equal(before, after) {
 		return false, nil
 	}
-	out, err := json.MarshalIndent(settings, "", "  ")
+	out, err := marshalJSON(settings)
 	if err != nil {
 		return false, err
 	}
-	return true, fsutil.Write(path, append(out, '\n'))
+	return true, fsutil.Write(path, out)
 }
 
 func brainhydraHandler(root, exe, event string) map[string]any {
@@ -142,7 +143,8 @@ func InstallFreebuff(root, exe string) (bool, error) {
 
 func installMCPServer(path, root, exe string) (bool, error) {
 	config := map[string]any{}
-	if raw, err := os.ReadFile(path); err == nil && len(bytes.TrimSpace(raw)) > 0 {
+	if raw, err := os.ReadFile(path); err == nil && len(bytes.TrimSpace(StripBOM(raw))) > 0 {
+		raw = StripBOM(raw)
 		dec := json.NewDecoder(bytes.NewReader(raw))
 		dec.UseNumber()
 		if err := dec.Decode(&config); err != nil {
@@ -163,11 +165,11 @@ func installMCPServer(path, root, exe string) (bool, error) {
 	if bytes.Equal(before, after) {
 		return false, nil
 	}
-	out, err := json.MarshalIndent(config, "", "  ")
+	out, err := marshalJSON(config)
 	if err != nil {
 		return false, err
 	}
-	return true, fsutil.Write(path, append(out, '\n'))
+	return true, fsutil.Write(path, out)
 }
 
 // GitignoreBlock is the managed .gitignore section. Everything BrainHydra keeps
@@ -190,26 +192,54 @@ func GitignoreBlock() string {
 // out of version control without touching the rest of the file.
 func EnsureGitignore(root string) (bool, error) {
 	path := filepath.Join(root, ".gitignore")
-	block := GitignoreBlock()
 	raw, err := os.ReadFile(path)
 	if err != nil && !os.IsNotExist(err) {
 		return false, err
 	}
 	text := string(raw)
-	start := strings.Index(text, GitignoreStart)
-	end := strings.Index(text, GitignoreEnd)
+	eol := bank.DominantEOL(text)
+	block := bank.WithEOL(GitignoreBlock(), eol)
 	var next string
-	if start >= 0 && end > start {
-		next = text[:start] + block + text[end+len(GitignoreEnd):]
+	if start, end, ok := GitignoreSpan(text); ok {
+		next = text[:start] + block + text[end:]
+	} else if start, end, ok := strayGitignoreMarker(text); ok {
+		// A lone marker is a damaged block. Replace it and any of our own
+		// lines that follow it instead of appending a second block.
+		end = skipBlockLines(text, end)
+		next = text[:start] + block + eol + text[end:]
+		if end >= len(text) {
+			next = text[:start] + block + eol
+		}
 	} else if strings.TrimSpace(text) == "" {
-		next = block + "\n"
+		next = block + eol
 	} else {
-		next = strings.TrimRight(text, "\n") + "\n\n" + block + "\n"
+		next = strings.TrimRight(text, "\r\n") + eol + eol + block + eol
 	}
 	if next == text {
 		return false, nil
 	}
 	return true, fsutil.WriteString(path, next)
+}
+
+// skipBlockLines advances past consecutive lines that are exactly lines of
+// BrainHydra's own block, starting at offset.
+func skipBlockLines(text string, offset int) int {
+	own := map[string]bool{}
+	for _, line := range strings.Split(GitignoreBlock(), "\n") {
+		own[line] = true
+	}
+	for offset < len(text) {
+		lineEnd := strings.IndexByte(text[offset:], '\n')
+		next := len(text)
+		if lineEnd >= 0 {
+			next = offset + lineEnd + 1
+		}
+		if !own[strings.TrimSpace(text[offset:next])] {
+			break
+		}
+		offset = next
+	}
+	return offset
 }
 
 // ClaudeHookInfo returns how many lifecycle events have a BrainHydra handler and the
@@ -221,7 +251,7 @@ func ClaudeHookInfo(root string) (events int, commands []string) {
 		return 0, nil
 	}
 	var settings map[string]any
-	if json.Unmarshal(raw, &settings) != nil {
+	if json.Unmarshal(StripBOM(raw), &settings) != nil {
 		return 0, nil
 	}
 	hooks, _ := settings["hooks"].(map[string]any)
@@ -283,7 +313,7 @@ func mcpInstalled(path string) bool {
 		return false
 	}
 	var config map[string]any
-	if json.Unmarshal(raw, &config) != nil {
+	if json.Unmarshal(StripBOM(raw), &config) != nil {
 		return false
 	}
 	servers, _ := config["mcpServers"].(map[string]any)

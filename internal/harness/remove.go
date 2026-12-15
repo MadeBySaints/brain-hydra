@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"brainhydra/internal/bank"
 	"brainhydra/internal/fsutil"
 )
 
@@ -37,27 +38,52 @@ func CutBlock(text string, start, end int) string {
 		if trimmed == "" {
 			return ""
 		}
-		nl := "\n"
-		if strings.HasSuffix(before, "\r\n") {
-			nl = "\r\n"
-		}
-		return trimmed + nl
+		return trimmed + bank.DominantEOL(text)
 	}
 	return before + after
 }
 
 // GitignoreSpan locates the managed .gitignore block: from the start marker
-// line through the end marker.
+// line through the end marker line. Markers count only when they stand alone
+// on their line, so a comment that merely mentions them is never matched.
 func GitignoreSpan(text string) (start, end int, ok bool) {
-	start = strings.Index(text, GitignoreStart)
-	if start < 0 {
-		return 0, 0, false
+	start = -1
+	for offset := 0; offset < len(text); {
+		lineEnd := strings.IndexByte(text[offset:], '\n')
+		next := len(text)
+		if lineEnd >= 0 {
+			next = offset + lineEnd + 1
+		}
+		line := strings.TrimRight(text[offset:next], "\r\n")
+		trimmed := strings.TrimSpace(line)
+		lead := len(line) - len(strings.TrimLeft(line, " \t"))
+		switch {
+		case start < 0 && trimmed == GitignoreStart:
+			start = offset + lead
+		case start >= 0 && trimmed == GitignoreEnd:
+			return start, offset + lead + len(GitignoreEnd), true
+		}
+		offset = next
 	}
-	rel := strings.Index(text[start:], GitignoreEnd)
-	if rel < 0 {
-		return 0, 0, false
+	return 0, 0, false
+}
+
+// strayGitignoreMarker reports the byte range of a lone start or end marker
+// line (with no matching partner) so it can be repaired.
+func strayGitignoreMarker(text string) (start, end int, ok bool) {
+	for offset := 0; offset < len(text); {
+		lineEnd := strings.IndexByte(text[offset:], '\n')
+		next := len(text)
+		if lineEnd >= 0 {
+			next = offset + lineEnd + 1
+		}
+		trimmed := strings.TrimSpace(text[offset:next])
+		if trimmed == GitignoreStart || trimmed == GitignoreEnd {
+			return offset, next, true
+		}
+		offset = next
 	}
-	return start, start + rel + len(GitignoreEnd), true
+	return 0, 0, false
 }
 
 // StripGitignoreBlock deletes the managed block and nothing else. With apply
@@ -97,6 +123,7 @@ func readJSONObject(path string) (map[string]any, bool, error) {
 		return nil, false, err
 	}
 	object := map[string]any{}
+	raw = StripBOM(raw)
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return object, true, nil
 	}
@@ -109,11 +136,31 @@ func readJSONObject(path string) (map[string]any, bool, error) {
 }
 
 func writeJSONObject(path string, object map[string]any) error {
-	out, err := json.MarshalIndent(object, "", "  ")
+	out, err := marshalJSON(object)
 	if err != nil {
 		return err
 	}
-	return fsutil.Write(path, append(out, '\n'))
+	return fsutil.Write(path, out)
+}
+
+// StripBOM drops a leading UTF-8 byte order mark, which Windows editors add and
+// encoding/json rejects. Files are written back without it.
+func StripBOM(raw []byte) []byte {
+	return bytes.TrimPrefix(raw, []byte("\xef\xbb\xbf"))
+}
+
+// marshalJSON indents like MarshalIndent but leaves <, > and & as they are, so
+// a hook command such as `a && b` is not rewritten to \u0026\u0026. It ends
+// with a newline.
+func marshalJSON(value any) ([]byte, error) {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(value); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
 }
 
 // StripClaudeHooks deletes only BrainHydra's hook handlers from

@@ -12,7 +12,20 @@ BrainHydra, from [Hydra Software](https://hydrasoftware.dev/brainhydra), is a si
 - **Briefs.** At the start of a session the agent gets the latest handoff, the decisions and the code map, through Claude Code hooks, an MCP server, and `AGENTS.md` for agents that read it.
 - **Stays in view.** A dashboard on your own machine, a tray icon on Windows, and `brainhydra status` / `brainhydra clean` to see and undo everything it wrote.
 
-<!-- screenshots -->
+<p align="center">
+  <img src="docs/screenshots/dashboard.png" alt="The BrainHydra dashboard showing a project's wiki: the latest handoff, decisions and notes" width="100%">
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/code-map.png" alt="The code map tab: layout, languages, recent git history and recently changed files"></td>
+    <td width="50%"><img src="docs/screenshots/status.png" alt="brainhydra status listing every file BrainHydra manages in a project"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>The code map: layout, languages, recent commits and recently changed files.</sub></td>
+    <td align="center"><sub><code>brainhydra status</code> lists everything BrainHydra wrote, and what <code>clean</code> would remove.</sub></td>
+  </tr>
+</table>
 
 ## What it writes in your project
 

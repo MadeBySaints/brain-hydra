@@ -60,6 +60,22 @@ The cross-project boundary is unchanged: attaching a folder is not permission
 to export it, and `brainhydra search --all` prints local results only. See
 [`privacy.md`](privacy.md).
 
+## Committing less: wiki.md only
+
+`index.md` is a generated snapshot of the code map, so it changes with almost
+every sync and shows up in many commits. That is the honest cost of sharing it.
+A team that finds the churn noisy can commit only `wiki.md` by adding two lines
+after BrainHydra's block in `.gitignore`:
+
+```
+# Keep the generated code map local
+/.brainhydra/index.md
+```
+
+`brainhydra doctor` and `brainhydra sync` accept this: they warn only when
+`wiki.md` itself is ignored (for example by a `.brainhydra/` line), because then
+nothing of the shared memory is committed.
+
 ## Redaction and review
 
 Notes, handoffs, digests and archives are redacted before they are written:

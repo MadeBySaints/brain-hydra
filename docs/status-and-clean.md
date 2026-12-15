@@ -34,7 +34,7 @@ BrainHydra does not write `CLAUDE.md`, `GEMINI.md`, Copilot or Cursor files. `AG
 ## `brainhydra clean`
 
 ```sh
-brainhydra clean [--project DIR] [--yes] [--keep-memory]
+brainhydra clean [--project DIR] [--yes] [--keep-memory] [--force]
 ```
 
 Without `--yes` it is a dry run: it prints what it would do and changes nothing. With `--yes` it removes everything BrainHydra added and unregisters the project from the per-user list of attached projects.
@@ -46,6 +46,8 @@ Removal never touches anything that is not BrainHydra's:
 - **MCP files**: only the `brainhydra` server entry is removed; the file is deleted only if the object ends up empty.
 - **State, journal, launcher, conflicts, backups and lock**: BrainHydra's own files, deleted.
 - **Folders** (`.claude`, `.agents`, `.brainhydra/bin`, `.brainhydra`): removed only when empty, after their contents.
+
+`--force` also deletes `.brainhydra/conflicts/` when it holds hand-edited copies you have not reviewed; without it that folder is kept. The dry run warns how many conflict copies, notes and handoffs would be lost.
 
 `--keep-memory` leaves `.brainhydra/wiki.md` and `.brainhydra/index.md` in place, so the committed memory survives while the hooks, MCP entries and local state are removed.
 
