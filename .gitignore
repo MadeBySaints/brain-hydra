@@ -1,0 +1,9 @@
+# brainhydra:start
+/.brainhydra/
+.claude/settings.local.json
+/.mcp.json
+/.agents/mcp.json
+# brainhydra:end
+
+/build/
+rsrc.syso

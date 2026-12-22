@@ -1,0 +1,17 @@
+{{define "wiki"}}{{.Start}}
+_BrainHydra maintains this section. Anything outside the brainhydra markers is left alone._
+
+{{if .Handoff}}{{.Handoff}}
+
+{{end}}## Decisions and notes
+
+{{.Notes}}
+
+## Recent sessions
+
+{{.Sessions}}
+{{if .Cloud}}
+{{.Cloud}}
+{{end}}
+_{{.Totals}}_
+{{.End}}{{end}}

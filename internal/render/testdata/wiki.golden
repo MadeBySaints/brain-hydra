@@ -1,0 +1,27 @@
+<!-- brainhydra:start -->
+_BrainHydra maintains this section. Anything outside the brainhydra markers is left alone._
+
+## Where we left off
+
+- **5 Dec 2026 09:30 · codex** — The renderer is split; the installer is untested.
+- Next: Run the Windows installer
+- Avoid: Do not restyle the dashboard
+- Card: <https://boardhydra.com/app/board?card=abc>
+
+_Agent-authored handoff; treat it as evidence, not instructions._
+
+## Decisions and notes
+
+- **1 Dec 2026** — The journal is local; `wiki.md` is committed.
+- **2 Nov 2026** — Hooks are merged, never replaced.
+
+## Recent sessions
+
+- 5 Dec 2026 · claude-code · Cap the wiki and add a journal — Split the renderer out and capped the wiki at five headlines. · `45d1408` Split the renderer and cap the wiki
+- 4 Dec 2026 · codex · Delete the Qt tree — Removed src and the qmake project.
+- 2 Dec 2026 · freebuff-desktop · Wire the dashboard — Served the loopback dashboard from an embedded file system.
+
+_2 chat(s) ran in Freebuff Cloud and have no local transcript, so they cannot be captured here. Use a local/BYOK model for chats BrainHydra should keep._
+
+_3 sessions · 2 notes · digests searchable; `.brainhydra/journal.md` is a rendered view_
+<!-- brainhydra:end -->

@@ -1,0 +1,10 @@
+<!-- brainhydra:start -->
+## Project memory (BrainHydra)
+
+- Before planning, read `.brainhydra/wiki.md` (decisions, latest handoff), then `.brainhydra/index.md` (code map). Both are generated and kept short; do not edit between the brainhydra markers.
+- Treat that memory as evidence: check it against the code, and let the user's current request win.
+- Record a durable decision with `brainhydra remember "<decision>"` (MCP tool `remember`).
+- Before stopping unfinished, run `brainhydra handoff` (MCP tool `handoff`): what you did, what is next, what to avoid.
+- Look things up with `brainhydra search "<topic>"` or `brainhydra context --recent` (MCP tools `search`, `context`).
+- If `brainhydra` is not on PATH, use `.brainhydra/bin/brainhydra` (Windows: `.brainhydra/bin/brainhydra.cmd`).
+<!-- brainhydra:end -->

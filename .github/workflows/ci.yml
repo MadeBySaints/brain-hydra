@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Go ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    # macOS runners are slow to start and to build; 15 minutes cancelled a
+    # green run twice on 2026-12-21.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Format
+        if: runner.os == 'Linux'
+        run: test -z "$(gofmt -l cmd internal)"
+      - run: go vet ./...
+      - run: go test ./...
+      - run: go build ./...
+
+  package:
+    name: Unix release archives
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Check installer syntax
+        run: sh -n bin/install.sh && sh -n bin/build-releases.sh
+      - name: Build macOS and Linux archives
+        run: sh bin/build-releases.sh
+      - name: Install a Linux archive into a temporary prefix
+        run: |
+          tmp=$(mktemp -d)
+          tar -xzf build/releases/*/brainhydra_*_linux_amd64.tar.gz -C "$tmp"
+          "$tmp"/brainhydra_*/install.sh --prefix "$tmp/prefix" --no-launcher
+          "$tmp/prefix/bin/brainhydra" --version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: brainhydra-unix-archives
+          path: |
+            build/releases/*/*.tar.gz
+            build/releases/*/SHA256SUMS
+          if-no-files-found: error

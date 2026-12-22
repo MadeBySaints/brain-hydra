@@ -1,0 +1,191 @@
+package bank_test
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"brainhydra/internal/bank"
+	"brainhydra/internal/render"
+)
+
+func TestEnsureCreatesTheThreeFiles(t *testing.T) {
+	root := t.TempDir()
+	created, err := bank.Ensure(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(created) != 3 {
+		t.Fatalf("created %v, want three files", created)
+	}
+	for _, name := range bank.Files {
+		if !bank.Exists(root, name) {
+			t.Fatalf("%s was not created", name)
+		}
+	}
+	again, err := bank.Ensure(root)
+	if err != nil || len(again) != 0 {
+		t.Fatalf("second Ensure created %v (%v)", again, err)
+	}
+}
+
+func TestHashIgnoresLineEndings(t *testing.T) {
+	lf := "<!-- brainhydra:start -->\nline\n<!-- brainhydra:end -->"
+	crlf := strings.ReplaceAll(lf, "\n", "\r\n")
+	if bank.Hash(lf) != bank.Hash(crlf) {
+		t.Fatal("CRLF and LF copies of the same block hashed differently")
+	}
+}
+
+func TestSetBlockPreservesTextOutsideTheMarkers(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, bank.AgentsFile)
+	original := "# My project\n\nHandwritten instructions stay.\n"
+	if err := os.WriteFile(path, []byte(original), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	changed, err := bank.SetBlock(path, render.AgentBlock())
+	if err != nil || !changed {
+		t.Fatalf("SetBlock = %v, %v", changed, err)
+	}
+	text := read(t, path)
+	if !strings.Contains(text, "Handwritten instructions stay.") {
+		t.Fatal("user text was lost")
+	}
+	if !strings.Contains(text, bank.StartMarker) || !strings.Contains(text, bank.EndMarker) {
+		t.Fatal("markers missing")
+	}
+	if !strings.Contains(text, bank.WikiFile) || !strings.Contains(text, bank.IndexFile) {
+		t.Fatal("prompt does not name the memory files")
+	}
+	changed, err = bank.SetBlock(path, render.AgentBlock())
+	if err != nil || changed {
+		t.Fatalf("second SetBlock changed the file again (%v)", err)
+	}
+}
+
+func TestSetBlockReplacesOnlyTheManagedSection(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, bank.WikiFile)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	seed := "# Wiki\n\ntop text\n\n" + bank.StartMarker + "\nold\n" + bank.EndMarker + "\n\nbottom text\n"
+	if err := os.WriteFile(path, []byte(seed), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bank.SetBlock(path, bank.StartMarker+"\nnew\n"+bank.EndMarker); err != nil {
+		t.Fatal(err)
+	}
+	text := read(t, path)
+	if !strings.Contains(text, "top text") || !strings.Contains(text, "bottom text") {
+		t.Fatal("surrounding text was lost")
+	}
+	if strings.Contains(text, "old") || !strings.Contains(text, "new") {
+		t.Fatalf("managed section was not replaced: %q", text)
+	}
+}
+
+func TestSetBlockRefusesAnUnmatchedManagedMarker(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, bank.WikiFile)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	seed := "# Wiki\n\n" + bank.StartMarker + "\nold\n"
+	if err := os.WriteFile(path, []byte(seed), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := bank.SetBlockExpected(path, "new", "")
+	if err == nil {
+		t.Fatal("an unmatched managed marker was appended to instead of refused")
+	}
+	if !strings.Contains(err.Error(), "wiki.md") {
+		t.Fatalf("the error does not name the malformed file: %v", err)
+	}
+	if text := read(t, path); text != seed {
+		t.Fatalf("a refused write changed the file:\n%s", text)
+	}
+}
+
+func TestMemoryFilesLiveInTheHiddenFolder(t *testing.T) {
+	root := t.TempDir()
+	created, err := bank.Ensure(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"AGENTS.md", ".brainhydra/wiki.md", ".brainhydra/index.md"}
+	if strings.Join(created, ",") != strings.Join(want, ",") {
+		t.Fatalf("created %v, want %v", created, want)
+	}
+	for _, stray := range []string{"wiki.md", "index.md"} {
+		if _, err := os.Stat(filepath.Join(root, stray)); err == nil {
+			t.Fatalf("%s was written to the project root", stray)
+		}
+	}
+	if text := read(t, filepath.Join(root, bank.WikiFile)); !strings.HasSuffix(strings.Split(text, "\n")[0], " wiki") {
+		t.Fatalf("wiki heading = %q", text)
+	}
+}
+
+func TestCanonicalAcceptsShortAndFullNames(t *testing.T) {
+	for in, want := range map[string]string{
+		"wiki.md": bank.WikiFile, ".brainhydra/wiki.md": bank.WikiFile, `.brainhydra\index.md`: bank.IndexFile,
+		"index.md": bank.IndexFile, "AGENTS.md": bank.AgentsFile,
+	} {
+		if got, ok := bank.Canonical(in); !ok || got != want {
+			t.Fatalf("Canonical(%q) = %q, %v; want %q", in, got, ok, want)
+		}
+	}
+	for _, in := range []string{"", "AGENTS.md/../x", "../wiki.md", "CLAUDE.md", "AGENTS.mdx"} {
+		if got, ok := bank.Canonical(in); ok {
+			t.Fatalf("Canonical(%q) = %q, want no match", in, got)
+		}
+	}
+}
+
+func read(t *testing.T, path string) string {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw)
+}
+
+func TestSetBlockPreservesCRLF(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "AGENTS.md")
+	if err := os.WriteFile(path, []byte("# Mine\r\n\r\nrules\r\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	block := bank.StartMarker + "\n" + bank.ManagedSignature + "\nline one\nline two\n" + bank.EndMarker
+	if _, err := bank.SetBlock(path, block); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(path)
+	if strings.Contains(strings.ReplaceAll(string(raw), "\r\n", ""), "\n") {
+		t.Fatalf("mixed line endings: %q", raw)
+	}
+	if changed, err := bank.SetBlock(path, block); err != nil || changed {
+		t.Fatalf("an unchanged block rewrote the file: %v %v", changed, err)
+	}
+	next := strings.Replace(block, "line two", "line 2", 1)
+	if _, err := bank.SetBlock(path, next); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ = os.ReadFile(path)
+	if strings.Contains(strings.ReplaceAll(string(raw), "\r\n", ""), "\n") || !strings.Contains(string(raw), "line 2\r\n") {
+		t.Fatalf("replacement broke CRLF: %q", raw)
+	}
+}
+
+func TestIsGeneratedHeadingIgnoresCase(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "My-Project")
+	if !bank.IsGeneratedHeading(root, bank.WikiFile, "# my-project WIKI") {
+		t.Fatal("different case should still count as the generated heading")
+	}
+	if bank.IsGeneratedHeading(root, bank.WikiFile, "# Something else") {
+		t.Fatal("a different heading is the user's")
+	}
+}
